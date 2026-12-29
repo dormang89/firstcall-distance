@@ -552,8 +552,8 @@
           </g>
           <text x="262" y="96.5" text-anchor="middle" font-size="12" font-weight="800" fill="#fff" font-family="Arial, sans-serif">B</text>
           <text x="196" y="144.5" text-anchor="middle" font-size="12" font-weight="800" fill="#fff" font-family="Arial, sans-serif">A</text>
-          <rect x="204" y="98" width="50" height="24" rx="12" fill="#191F28"/>
-          <text x="229" y="114" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fff" font-family="Arial, sans-serif">5km</text>
+          <rect x="148" y="96" width="50" height="24" rx="12" fill="#191F28"/>
+          <text x="173" y="112" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fff" font-family="Arial, sans-serif">5km</text>
         </svg>
         <p>주소를 입력하면 여기에 직선거리 지도가 표시돼요
           <small>예시 버튼으로 먼저 체험해 볼 수 있어요</small>
@@ -1010,8 +1010,8 @@
     // A–B line + distance pill
     if (d > 0.01) {
       o += '<line x1="' + cx + '" y1="' + cy + '" x2="' + bx.toFixed(1) + '" y2="' + by.toFixed(1) + '" stroke="#3182F6" stroke-width="3" stroke-linecap="round" opacity="0.85"/>';
-      var mx = (cx + bx) / 2 + 24 * Math.cos(th);
-      var my = (cy + by) / 2 + 24 * Math.sin(th);
+      var mx = (cx + bx) / 2 + 30 * Math.cos(th);
+      var my = (cy + by) / 2 + 30 * Math.sin(th);
       var dtxt = (d / 1000).toFixed(2) + 'km';
       var pw = dtxt.length * 9.4 + 26;
       o += '<g filter="url(#fcPillShadow)"><rect x="' + (mx - pw / 2).toFixed(1) + '" y="' + (my - 15).toFixed(1) + '" width="' + pw.toFixed(1) + '" height="30" rx="15" fill="#191F28"/></g>';
@@ -1027,7 +1027,7 @@
       + '<path d="M0 -9 L5 2 L0 -1 L-5 2 Z" fill="#191F28"/>'
       + '<text x="0" y="12.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="#6B7684">N</text>'
       + '</g>';
-    o += '<text x="' + (W - 18) + '" y="80" text-anchor="end" font-size="11.5" font-weight="500" fill="#8B95A1">축척 비례 도식도</text>';
+    o += '<text x="' + (W - 18) + '" y="80" text-anchor="end" font-size="11" font-weight="500" fill="#A0A9B5">축척 비례 도식도</text>';
     o += '</svg>';
     return o;
   }
@@ -1405,8 +1405,8 @@
 
     // distance pill at midpoint
     if (d > 0.01) {
-      var mx = (cx + bx) / 2 + 20 * Math.cos(th);
-      var my = (cy + by) / 2 + 20 * Math.sin(th);
+      var mx = (cx + bx) / 2 + 34 * Math.cos(th);
+      var my = (cy + by) / 2 + 34 * Math.sin(th);
       var dtxt = (d / 1000).toFixed(2) + 'km';
       ctx.font = '800 14px ' + FONT;
       var tw = ctx.measureText(dtxt).width;
