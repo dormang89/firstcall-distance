@@ -1642,6 +1642,7 @@
 
   function renderSdkMessage() {
     var box = $('sdkMessage');
+    if (!box) return;
     if (state.sdkStatus === 'loading') {
       box.hidden = false; box.className = 'sdk-msg info';
       box.innerHTML = '카카오맵 SDK를 불러오는 중…';
@@ -2134,14 +2135,42 @@
 
   /* ================= init ================= */
   function init() {
-    try { state.key = localStorage.getItem(KEY_STORAGE) || ''; } catch (e) { state.key = ''; }
-    $('kakaoKey').value = state.key;
     bindEvents();
-    updateKeyUi();
-    renderSdkMessage();
     updateDongNotes();
     renderHistory();
-    if (state.key) loadKakao(state.key);
+
+    fetch('/__config', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (res) {
+        if (!res.ok) return null;
+        return res.json();
+      })
+      .then(function (cfg) {
+        if (cfg && cfg.managed && cfg.kakaoKey) {
+          state.managedKey = true;
+          state.key = String(cfg.kakaoKey).trim();
+          var openBtn = $('keyOpenBtn');
+          if (openBtn) openBtn.style.display = 'none';
+          var modal = $('keyModal');
+          if (modal) modal.remove();
+          try { localStorage.removeItem(KEY_STORAGE); } catch (e) {}
+          updateKeyUi();
+          renderSdkMessage();
+          loadKakao(state.key);
+          return;
+        }
+        try { state.key = localStorage.getItem(KEY_STORAGE) || ''; } catch (e) { state.key = ''; }
+        $('kakaoKey').value = state.key;
+        updateKeyUi();
+        renderSdkMessage();
+        if (state.key) loadKakao(state.key);
+      })
+      .catch(function () {
+        try { state.key = localStorage.getItem(KEY_STORAGE) || ''; } catch (e) { state.key = ''; }
+        $('kakaoKey').value = state.key;
+        updateKeyUi();
+        renderSdkMessage();
+        if (state.key) loadKakao(state.key);
+      });
   }
 
   if (document.readyState === 'loading') {
