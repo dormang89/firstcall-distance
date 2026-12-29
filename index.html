@@ -1299,12 +1299,6 @@
     return best;
   }
 
-  function tileUrl(z, x, y) {
-    var key = z + '/' + x + '/' + y;
-    if (window.FC_TEST_TILES && window.FC_TEST_TILES[key]) return window.FC_TEST_TILES[key];
-    return '/__tile/' + key;
-  }
-
   function loadTileImage(z, x, y, timeoutMs) {
     return new Promise(function (resolve) {
       var img = new Image();
@@ -1316,7 +1310,9 @@
       }, timeoutMs);
       img.onload = function () { if (settled) return; settled = true; clearTimeout(timer); resolve(img); };
       img.onerror = function () { if (settled) return; settled = true; clearTimeout(timer); resolve(null); };
-      img.src = tileUrl(z, x, y);
+      var testUrl = window.FC_TEST_TILES && window.FC_TEST_TILES[z + '/' + x + '/' + y];
+      if (testUrl) img.crossOrigin = 'anonymous';
+      img.src = testUrl || '/__tile/' + z + '/' + x + '/' + y;
     });
   }
 
