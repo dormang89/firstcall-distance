@@ -162,6 +162,65 @@ export async function onRequest(context) {
     });
   }
 
+  // ---- 인증된 OpenStreetMap 지도 타일 프록시: GET /__tile/{z}/{x}/{y} ----
+  // fc_auth 쿠키 검사를 통과한 요청만 여기까지 내려옵니다 (미인증 시 위에서 401).
+  // 같은 오리진으로 타일을 받아야 Canvas가 CORS 오염 없이 PNG/JPG로 저장됩니다.
+  const tileMatch = url.pathname.match(/^\/__tile\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})(?:\.png)?$/);
+  if (tileMatch) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return new Response('Method Not Allowed', {
+        status: 405,
+        headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' },
+      });
+    }
+    const z = Number(tileMatch[1]);
+    const x = Number(tileMatch[2]);
+    const y = Number(tileMatch[3]);
+    const maxIndex = (z >= 0 && z <= 20) ? Math.pow(2, z) : 0;
+    const valid = Number.isInteger(z) && z >= 6 && z <= 18 &&
+      Number.isInteger(x) && Number.isInteger(y) &&
+      x >= 0 && y >= 0 && x < maxIndex && y < maxIndex;
+    const tileHeaders = { 'X-Robots-Tag': 'noindex, nofollow' };
+    if (!valid) {
+      return new Response('invalid tile coordinates', {
+        status: 400,
+        headers: { ...tileHeaders, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+      });
+    }
+    let upstream;
+    try {
+      upstream = await fetch(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`, {
+        method: 'GET',
+        headers: {
+          'User-Agent': 'firstcall-distance/1.0 (https://firstcall-distance.pages.dev)',
+          'Accept': 'image/png,image/*;q=0.8,*/*;q=0.5',
+        },
+        cf: { cacheEverything: true, cacheTtl: 86400 },
+      });
+    } catch (e) {
+      return new Response('tile upstream error', {
+        status: 502,
+        headers: { ...tileHeaders, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+      });
+    }
+    const upstreamType = upstream.headers.get('Content-Type') || '';
+    if (!upstream.ok || upstreamType.indexOf('image/png') === -1) {
+      return new Response('tile upstream failed', {
+        status: upstream.status === 404 ? 404 : 502,
+        headers: { ...tileHeaders, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+      });
+    }
+    const tileBody = await upstream.arrayBuffer();
+    return new Response(request.method === 'HEAD' ? null : tileBody, {
+      status: 200,
+      headers: {
+        ...tileHeaders,
+        'Content-Type': 'image/png',
+        'Cache-Control': 'public, max-age=86400',
+      },
+    });
+  }
+
   const response = await next();
   const headers = new Headers(response.headers);
   headers.set('Cache-Control', 'no-store');
