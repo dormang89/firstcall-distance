@@ -1255,302 +1255,527 @@
     ctx.restore();
   }
 
-  function drawCanvasPoint(ctx, tag, color, label, p, x, y, width) {
-    var sub = pointSub(p);
-    ctx.font = '700 19px ' + FONT;
-    var lines = wrapLines(ctx, addrText(p), width - 88, 2);
-    var cardH = 54 + lines.length * 26 + (sub ? 22 : 0) + 12;
+  /* ================= result card (v3: slim left panel + real map) ================= */
+  var CARD_W = 1200, CARD_H = 700;
+  var CARD_L = { x: 28, y: 28, w: 344, h: 644 };
+  var CARD_M = { x: 392, y: 28, w: 780, h: 644 };
+  var CARD_MIN_ZOOM = 8, CARD_MAX_ZOOM = 16;
+  var CARD_TILE_TIMEOUT = 6000;
 
-    // card background
+  function lngToWorldX(lng, S) { return (lng + 180) / 360 * S; }
+  function latToWorldY(lat, S) {
+    var p = Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI / 180;
+    return (1 - Math.log(Math.tan(p) + 1 / Math.cos(p)) / Math.PI) / 2 * S;
+  }
+
+  /* A·B 두 점 + A 기준 반경 5km 원 전체가 14% 여유를 두고 들어오는 최적 zoom 계산.
+     가까운 거리에서 내용이 너무 작아 보이지 않도록, 타일을 65%까지만 축소해 한 단계 더 자세한 zoom을 씁니다. */
+  function planMapView(r) {
+    var pw = CARD_M.w, ph = CARD_M.h;
+    var usableW = pw * 0.72, usableH = ph * 0.72;
+    var best = null;
+    for (var z = CARD_MAX_ZOOM; z >= CARD_MIN_ZOOM; z--) {
+      var S = 256 * Math.pow(2, z);
+      var ax = lngToWorldX(r.a.lng, S), ay = latToWorldY(r.a.lat, S);
+      var bx = lngToWorldX(r.b.lng, S), by = latToWorldY(r.b.lat, S);
+      var mpp = 156543.03392 * Math.cos(r.a.lat * Math.PI / 180) / Math.pow(2, z);
+      var rad = 5000 / mpp;
+      var minX = Math.min(ax - rad, bx), maxX = Math.max(ax + rad, bx);
+      var minY = Math.min(ay - rad, by), maxY = Math.max(ay + rad, by);
+      var bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
+      var scale = Math.min(usableW / bw, usableH / bh, 1);
+      best = { z: z, S: S, ax: ax, ay: ay, bx: bx, by: by, rad: rad, minX: minX, maxX: maxX, minY: minY, maxY: maxY, scale: scale };
+      if (scale >= 0.65) break;
+    }
+    var s = best.scale;
+    var cx = (best.minX + best.maxX) / 2, cy = (best.minY + best.maxY) / 2;
+    best.originX = cx - (pw / 2) / s;
+    best.originY = cy - (ph / 2) / s;
+    best.tx0 = Math.floor(best.originX / 256);
+    best.ty0 = Math.floor(best.originY / 256);
+    best.tx1 = Math.floor((best.originX + pw / s - 1) / 256);
+    best.ty1 = Math.floor((best.originY + ph / s - 1) / 256);
+    best.maxTile = Math.pow(2, best.z) - 1;
+    return best;
+  }
+
+  function tileUrl(z, x, y) {
+    var key = z + '/' + x + '/' + y;
+    if (window.FC_TEST_TILES && window.FC_TEST_TILES[key]) return window.FC_TEST_TILES[key];
+    return '/__tile/' + key;
+  }
+
+  function loadTileImage(z, x, y, timeoutMs) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true; img.onload = img.onerror = null;
+        resolve(null);
+      }, timeoutMs);
+      img.onload = function () { if (settled) return; settled = true; clearTimeout(timer); resolve(img); };
+      img.onerror = function () { if (settled) return; settled = true; clearTimeout(timer); resolve(null); };
+      img.src = tileUrl(z, x, y);
+    });
+  }
+
+  /* 타일을 병렬 로드 — 최대 6초 안에 못 온 타일은 버리고 도식 지도로 자동 폴백 */
+  function buildResultCanvasAsync(r) {
+    var plan = planMapView(r);
+    var list = [];
+    for (var ty = plan.ty0; ty <= plan.ty1; ty++) {
+      for (var tx = plan.tx0; tx <= plan.tx1; tx++) {
+        if (tx < 0 || ty < 0 || tx > plan.maxTile || ty > plan.maxTile) continue;
+        list.push({ x: tx, y: ty });
+      }
+    }
+    var jobs = list.map(function (t) {
+      return loadTileImage(plan.z, t.x, t.y, CARD_TILE_TIMEOUT).then(function (img) {
+        return img ? { x: t.x, y: t.y, img: img } : null;
+      });
+    });
+    var all = Promise.all(jobs).then(function (arr) {
+      return arr.filter(function (it) { return !!it; });
+    });
+    var deadline = new Promise(function (resolve) {
+      setTimeout(function () { resolve(null); }, CARD_TILE_TIMEOUT);
+    });
+    return Promise.race([all, deadline]).then(function (tiles) {
+      var c = document.createElement('canvas');
+      c.width = CARD_W; c.height = CARD_H;
+      var ctx = c.getContext('2d');
+      drawResultCard(ctx, r, tiles && tiles.length ? { plan: plan, tiles: tiles } : null);
+      return c;
+    });
+  }
+
+  function fitText(ctx, text, maxW) {
+    var s = String(text == null ? '' : text);
+    if (ctx.measureText(s).width <= maxW) return s;
+    while (s.length > 1 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+    return s + '…';
+  }
+
+  function drawCanvasPointCompact(ctx, tag, color, label, p, x, y, width) {
+    var sub = pointSub(p);
+    var padX = 14;
+    var pinCx = x + padX + 12;
+    var pinCy = y + 26;
+    var tx = pinCx + 25;
+    var maxW = x + width - padX - tx;
+
+    ctx.save();
+    ctx.font = '700 15px ' + FONT;
+    var lines = wrapLines(ctx, addrText(p), maxW, 2);
+    var addrFirst = y + 50;
+    var afterAddr = addrFirst + (lines.length - 1) * 21;
+    var last = afterAddr;
+    var subBaseline = 0;
+    if (sub) {
+      ctx.font = '500 11.5px ' + FONT;
+      sub = fitText(ctx, sub, maxW);
+      subBaseline = afterAddr + 17;
+      last = subBaseline;
+    }
+    var coordBaseline = last + 16;
+    var cardH = (coordBaseline - y) + 11;
+
     ctx.fillStyle = '#F7F8FA';
-    rr(ctx, x, y, width, cardH, 16); ctx.fill();
+    rr(ctx, x, y, width, cardH, 14); ctx.fill();
+    ctx.strokeStyle = '#EEF1F4'; ctx.lineWidth = 1;
+    rr(ctx, x + 0.5, y + 0.5, width - 1, cardH - 1, 13.5); ctx.stroke();
 
     // pin badge
-    ctx.beginPath();
-    ctx.arc(x + 36, y + 34, 17, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 15px ' + FONT;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(tag, x + 36, y + 35);
+    ctx.beginPath(); ctx.arc(pinCx, pinCy, 12, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '800 12px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(tag, pinCx, pinCy + 1);
 
-    // label (left) + coords (right)
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#6B7684';
-    ctx.font = '700 13px ' + FONT;
-    ctx.fillText(label, x + 64, y + 28);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#8B95A1';
-    ctx.font = '500 12px ' + FONT;
-    ctx.fillText('WGS84 ' + Number(p.lat).toFixed(5) + ', ' + Number(p.lng).toFixed(5), x + width - 18, y + 28);
-    ctx.textAlign = 'left';
+    // label
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#6B7684'; ctx.font = '700 12px ' + FONT;
+    ctx.fillText(fitText(ctx, label, maxW), tx, y + 26);
 
-    // address (up to 2 lines)
-    ctx.font = '700 19px ' + FONT;
-    ctx.fillStyle = '#191F28';
-    var ty = y + 54;
-    for (var i = 0; i < lines.length; i++) {
-      ctx.fillText(lines[i], x + 64, ty);
-      if (i < lines.length - 1) ty += 26;
-    }
+    // address (최대 2줄)
+    ctx.fillStyle = '#191F28'; ctx.font = '700 15px ' + FONT;
+    for (var i = 0; i < lines.length; i++) ctx.fillText(lines[i], tx, addrFirst + i * 21);
+
     if (sub) {
-      ctx.fillStyle = '#8B95A1';
-      ctx.font = '500 13px ' + FONT;
-      ctx.fillText(sub, x + 64, ty + 22);
+      ctx.fillStyle = '#8B95A1'; ctx.font = '500 11.5px ' + FONT;
+      ctx.fillText(sub, tx, subBaseline);
     }
+    ctx.fillStyle = '#8B95A1'; ctx.font = '500 11px ' + FONT;
+    ctx.fillText('WGS84 ' + Number(p.lat).toFixed(5) + ', ' + Number(p.lng).toFixed(5), tx, coordBaseline);
+    ctx.restore();
     return y + cardH;
   }
 
-  function drawCanvasPill(ctx, x, y, text, bg, border, color) {
-    ctx.font = '700 13px ' + FONT;
-    var w = ctx.measureText(text).width + 26;
-    ctx.fillStyle = bg || '#F2F4F6';
-    rr(ctx, x, y - 15, w, 30, 15); ctx.fill();
-    ctx.fillStyle = color || '#191F28';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, x + 13, y + 1);
-    ctx.textBaseline = 'alphabetic';
-    return w;
+  function drawMapPin(ctx, x, y, color, letter, s) {
+    s = s || 1;
+    var cy = y - 26 * s, rad = 14 * s;
+    function pinPath() {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.bezierCurveTo(x - 4 * s, y - 9 * s, x - rad, y - 16 * s, x - rad, cy);
+      ctx.arc(x, cy, rad, Math.PI, 0, false);
+      ctx.bezierCurveTo(x + rad, y - 16 * s, x + 4 * s, y - 9 * s, x, y);
+      ctx.closePath();
+    }
+    ctx.save();
+    ctx.shadowColor = 'rgba(25,31,40,0.35)'; ctx.shadowBlur = 7 * s; ctx.shadowOffsetY = 2.5 * s;
+    pinPath();
+    ctx.fillStyle = color; ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    pinPath();
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2.5 * s; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, cy, 9.5 * s, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+    ctx.fillStyle = color; ctx.font = '800 ' + Math.round(12 * s) + 'px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(letter, x, cy + 0.5 * s);
+    ctx.restore();
   }
 
-  function drawCanvasRadar(ctx, r, px, py, pw, ph) {
-    ctx.fillStyle = '#F5F7FA';
-    rr(ctx, px, py, pw, ph, 24); ctx.fill();
-
-    ctx.fillStyle = '#6B7684';
-    ctx.font = '700 14px ' + FONT;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillText('5km 반경 도식', px + 24, py + 34);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#8B95A1';
-    ctx.font = '600 13px ' + FONT;
-    ctx.fillText('N ↑', px + pw - 24, py + 34);
-
-    var cx = px + pw / 2;
-    var cy = py + ph / 2 + 12;
-    var d = r.d;
-    var pxPerM = d <= 5000 ? 140 / 5000 : 154 / d;
-    var r5 = 5000 * pxPerM;
-    var dB = d * pxPerM;
-    var brg = localBearing(r.a, r.b);
-    var th = brg * Math.PI / 180;
-    var bx = d < 0.01 ? cx : cx + dB * Math.sin(th);
-    var by = d < 0.01 ? cy : cy - dB * Math.cos(th);
-    var ext = Math.max(r5, dB) + 14;
-
-    // crosshair
+  function drawMapCompass(ctx, cx, cy) {
     ctx.save();
-    ctx.strokeStyle = '#E3E8EF';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([3, 5]);
-    ctx.beginPath();
-    ctx.moveTo(cx - ext, cy); ctx.lineTo(cx + ext, cy);
-    ctx.moveTo(cx, cy - ext); ctx.lineTo(cx, cy + ext);
-    ctx.stroke();
-    ctx.restore();
-
-    // 5km circle
-    ctx.save();
-    ctx.beginPath(); ctx.arc(cx, cy, r5, 0, Math.PI * 2);
-    ctx.fillStyle = '#3182F6'; ctx.globalAlpha = 0.07; ctx.fill(); ctx.globalAlpha = 1;
-    ctx.strokeStyle = '#3182F6'; ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]); ctx.stroke();
-    ctx.restore();
-
-    // 5km pill
-    var lx5 = cx + r5 * 0.7071;
-    var ly5 = cy - r5 * 0.7071;
-    ctx.save();
-    ctx.shadowColor = 'rgba(25,31,40,0.12)';
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 2;
+    ctx.shadowColor = 'rgba(25,31,40,0.25)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
     ctx.fillStyle = '#FFFFFF';
-    rr(ctx, lx5 - 25, ly5 - 13, 50, 26, 13); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    ctx.fillStyle = '#3182F6';
-    ctx.font = '800 13px ' + FONT;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('5km', lx5, ly5 + 1);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 13); ctx.lineTo(cx + 6, cy + 3); ctx.lineTo(cx, cy - 1); ctx.lineTo(cx - 6, cy + 3);
+    ctx.closePath();
+    ctx.fillStyle = '#E11D48'; ctx.fill();
+    ctx.fillStyle = '#191F28'; ctx.font = '800 9px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('N', cx, cy + 10);
+    ctx.textBaseline = 'alphabetic';
+  }
 
-    // A–B line
+  function drawMapLegend(ctx, x, y) {
+    var w = 250, h = 32;
+    ctx.save();
+    ctx.shadowColor = 'rgba(25,31,40,0.18)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    rr(ctx, x, y, w, h, 16); ctx.fill();
+    ctx.restore();
+    var cy = y + h / 2 + 1;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '600 12px ' + FONT;
+    ctx.beginPath(); ctx.arc(x + 18, cy - 1, 5.5, 0, Math.PI * 2); ctx.fillStyle = '#3182F6'; ctx.fill();
+    ctx.fillStyle = '#4E5968'; ctx.fillText('매장 A', x + 29, cy);
+    ctx.beginPath(); ctx.arc(x + 92, cy - 1, 5.5, 0, Math.PI * 2); ctx.fillStyle = '#E11D48'; ctx.fill();
+    ctx.fillText('첫콜 B', x + 103, cy);
+    ctx.beginPath(); ctx.arc(x + 166, cy - 1, 5.5, 0, Math.PI * 2); ctx.strokeStyle = '#3182F6'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillText('반경 5km', x + 177, cy);
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  function drawOverlaysOnMap(ctx, r, m) {
+    var px = m.px, py = m.py, pw = m.pw, ph = m.ph;
+    var ax = m.ax, ay = m.ay, bx = m.bx, by = m.by, rad = m.rad;
+    var d = r.d;
+
+    // A 기준 반경 5km 원 + 점선 테두리
+    ctx.save();
+    ctx.beginPath(); ctx.arc(ax, ay, rad, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(49,130,246,0.10)'; ctx.fill();
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(ax, ay, rad, 0, Math.PI * 2);
+    ctx.lineWidth = 2.5; ctx.strokeStyle = '#3182F6'; ctx.setLineDash([9, 7]); ctx.stroke();
+    ctx.restore();
+
+    // 5km pill (원 테두리 북동쪽)
+    var lx = ax + rad * Math.SQRT1_2, ly = ay - rad * Math.SQRT1_2;
+    lx = Math.max(px + 36, Math.min(px + pw - 36, lx));
+    ly = Math.max(py + 42, Math.min(py + ph - 46, ly));
+    ctx.save();
+    ctx.shadowColor = 'rgba(25,31,40,0.20)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+    ctx.fillStyle = '#FFFFFF';
+    rr(ctx, lx - 26, ly - 13, 52, 26, 13); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#3182F6'; ctx.font = '800 13px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('5km', lx, ly + 1);
+
+    // A ↔ B 선
     if (d > 0.01) {
       ctx.save();
-      ctx.strokeStyle = '#3182F6';
-      ctx.lineWidth = 3;
       ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.strokeStyle = '#3182F6'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
       ctx.restore();
     }
 
-    // B point
+    // 중점 거리 pill
     if (d > 0.01) {
-      ctx.beginPath(); ctx.arc(bx, by, 12, 0, Math.PI * 2);
-      ctx.fillStyle = '#E11D48'; ctx.fill();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
-      ctx.fillStyle = '#ffffff'; ctx.font = '800 13px ' + FONT;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('B', bx, by + 1);
-    }
-
-    // A point
-    ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2);
-    ctx.fillStyle = '#3182F6'; ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.font = '800 13px ' + FONT;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('A', cx, cy + 1);
-
-    // distance pill at midpoint
-    if (d > 0.01) {
-      var mx = (cx + bx) / 2 + 34 * Math.cos(th);
-      var my = (cy + by) / 2 + 34 * Math.sin(th);
+      var mx = (ax + bx) / 2, my = (ay + by) / 2;
+      var dx = bx - ax, dy = by - ay;
+      var len = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+      var nx = -dy / len, ny = dx / len;
       var dtxt = (d / 1000).toFixed(2) + 'km';
       ctx.font = '800 14px ' + FONT;
       var tw = ctx.measureText(dtxt).width;
+      var pillW = tw + 24, pillH = 28, off = 30;
+      var cx1 = mx + nx * off, cy1 = my + ny * off;
+      var inside = (cx1 - pillW / 2 >= px + 10) && (cx1 + pillW / 2 <= px + pw - 10) &&
+        (cy1 - pillH / 2 >= py + 10) && (cy1 + pillH / 2 <= py + ph - 54);
+      if (!inside) { cx1 = mx - nx * off; cy1 = my - ny * off; }
       ctx.save();
-      ctx.shadowColor = 'rgba(25,31,40,0.18)';
-      ctx.shadowBlur = 6;
-      ctx.shadowOffsetY = 2;
+      ctx.shadowColor = 'rgba(25,31,40,0.28)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
       ctx.fillStyle = '#191F28';
-      rr(ctx, mx - tw / 2 - 12, my - 14, tw + 24, 28, 14); ctx.fill();
+      rr(ctx, cx1 - pillW / 2, cy1 - pillH / 2, pillW, pillH, 14); ctx.fill();
       ctx.restore();
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(dtxt, mx, my + 1);
+      ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(dtxt, cx1, cy1 + 1);
     }
 
-    // bottom legend
+    // 핀 (A를 위에)
+    if (d > 0.01) drawMapPin(ctx, bx, by, '#E11D48', 'B', 1);
+    drawMapPin(ctx, ax, ay, '#3182F6', 'A', 1);
+
+    // 나침반 · 범례 · 출처
+    drawMapCompass(ctx, px + pw - 44, py + 46);
+    drawMapLegend(ctx, px + 14, py + ph - 46);
+
+    ctx.font = '600 10.5px ' + FONT;
+    var attr = m.attribution || '© OpenStreetMap contributors';
+    var aw = ctx.measureText(attr).width + 18;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    rr(ctx, px + pw - 12 - aw, py + ph - 34, aw, 22, 8); ctx.fill();
+    ctx.fillStyle = '#4E5968'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(attr, px + pw - 12 - aw + 9, py + ph - 34 + 12);
     ctx.textBaseline = 'alphabetic';
-    var ly = py + ph - 22;
-    ctx.textAlign = 'left';
-    ctx.beginPath(); ctx.arc(px + 30, ly - 4, 5.5, 0, Math.PI * 2); ctx.fillStyle = '#3182F6'; ctx.fill();
-    ctx.fillStyle = '#4E5968'; ctx.font = '600 13px ' + FONT;
-    ctx.fillText('매장 A', px + 42, ly);
-    ctx.beginPath(); ctx.arc(px + 112, ly - 4, 5.5, 0, Math.PI * 2); ctx.fillStyle = '#E11D48'; ctx.fill();
-    ctx.fillText('첫콜 B', px + 124, ly);
-    ctx.beginPath(); ctx.arc(px + 194, ly - 4, 5.5, 0, Math.PI * 2); ctx.strokeStyle = '#3182F6'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillText('반경 5km', px + 206, ly);
-    ctx.textAlign = 'right';
+  }
+
+  /* 실제 OSM 타일 지도 */
+  function drawRealMap(ctx, r, plan, tiles) {
+    var px = CARD_M.x, py = CARD_M.y, pw = CARD_M.w, ph = CARD_M.h;
+    var s = plan.scale || 1;
+    ctx.save();
+    rr(ctx, px, py, pw, ph, 24);
+    ctx.clip();
+    ctx.fillStyle = '#E9EEF3';
+    ctx.fillRect(px, py, pw, ph);
+    for (var i = 0; i < tiles.length; i++) {
+      var t = tiles[i];
+      var dx = px + (t.x * 256 - plan.originX) * s;
+      var dy = py + (t.y * 256 - plan.originY) * s;
+      var ts = 256 * s + 0.75;
+      try { ctx.drawImage(t.img, dx, dy, ts, ts); } catch (e) {}
+    }
+    drawOverlaysOnMap(ctx, r, {
+      px: px, py: py, pw: pw, ph: ph,
+      ax: px + (plan.ax - plan.originX) * s, ay: py + (plan.ay - plan.originY) * s,
+      bx: px + (plan.bx - plan.originX) * s, by: py + (plan.by - plan.originY) * s,
+      rad: plan.rad * s,
+      attribution: '© OpenStreetMap contributors'
+    });
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(25,31,40,0.12)'; ctx.lineWidth = 1.5;
+    rr(ctx, px + 0.75, py + 0.75, pw - 1.5, ph - 1.5, 23.25); ctx.stroke();
+    ctx.restore();
+  }
+
+  /* 타일을 못 불러왔을 때의 도식 지도 (자동 폴백) */
+  function drawSchemaMap(ctx, r, px, py, pw, ph) {
+    ctx.save();
+    rr(ctx, px, py, pw, ph, 24);
+    ctx.clip();
+
+    ctx.fillStyle = '#EEF2F7';
+    ctx.fillRect(px, py, pw, ph);
+
+    ctx.strokeStyle = '#E1E7EE'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var gx = px; gx <= px + pw; gx += 28) { ctx.moveTo(gx + 0.5, py); ctx.lineTo(gx + 0.5, py + ph); }
+    for (var gy = py; gy <= py + ph; gy += 28) { ctx.moveTo(px, gy + 0.5); ctx.lineTo(px + pw, gy + 0.5); }
+    ctx.stroke();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineCap = 'round';
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.moveTo(px - 20, py + ph * 0.78);
+    ctx.bezierCurveTo(px + pw * 0.30, py + ph * 0.68, px + pw * 0.55, py + ph * 0.42, px + pw + 20, py + ph * 0.22);
+    ctx.stroke();
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(px + pw * 0.18, py + ph + 20);
+    ctx.bezierCurveTo(px + pw * 0.34, py + ph * 0.66, px + pw * 0.62, py + ph * 0.46, px + pw * 0.95, py - 20);
+    ctx.stroke();
+    ctx.restore();
+
+    var d = r.d;
+    var maxR = Math.min(pw, ph) * 0.34;
+    var pxPerM = d <= 5000 ? maxR / 5000 : (maxR * 1.08) / d;
+    var r5 = 5000 * pxPerM;
+    var brg = localBearing(r.a, r.b);
+    var th = brg * Math.PI / 180;
+    var bb = d < 0.01 ? 0 : d * pxPerM;
+    var relX = bb * Math.sin(th), relY = -bb * Math.cos(th);
+    var minX = Math.min(-r5, relX - 16), maxX = Math.max(r5, relX + 16);
+    var minY = Math.min(-r5, relY - 16), maxY = Math.max(r5, relY + 16);
+    var ax = px + pw / 2 - (minX + maxX) / 2;
+    var ay = py + ph / 2 - (minY + maxY) / 2;
+    var bx = ax + relX, by = ay + relY;
+
+    // A 기준 십자선
+    ctx.save();
+    ctx.strokeStyle = '#D3DAE3'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]);
+    ctx.beginPath();
+    ctx.moveTo(ax - r5 - 18, ay); ctx.lineTo(ax + r5 + 18, ay);
+    ctx.moveTo(ax, ay - r5 - 18); ctx.lineTo(ax, ay + r5 + 18);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#6B7684'; ctx.font = '700 14px ' + FONT;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('5km 반경 도식', px + 22, py + 36);
+
+    drawOverlaysOnMap(ctx, r, {
+      px: px, py: py, pw: pw, ph: ph,
+      ax: ax, ay: ay, bx: bx, by: by, rad: r5,
+      attribution: '도식 지도 · 지도 타일 없음'
+    });
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(25,31,40,0.12)'; ctx.lineWidth = 1.5;
+    rr(ctx, px + 0.75, py + 0.75, pw - 1.5, ph - 1.5, 23.25); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawLeftPanel(ctx, r) {
+    var v = r.verdict;
+    var x0 = 52, x1 = 348, w = x1 - x0;
+
+    // 상단: 파란 아이콘 5 + 첫콜 직선거리 + 5km 배지
+    ctx.fillStyle = '#3182F6';
+    rr(ctx, x0, 52, 28, 28, 9); ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 15px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('5', x0 + 14, 67);
+
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#191F28';
+    ctx.font = '800 19px ' + FONT;
+    var title = '첫콜 직선거리';
+    var titleW = ctx.measureText(title).width;
+    if (titleW > w - 36 - 56) { ctx.font = '800 17px ' + FONT; titleW = ctx.measureText(title).width; }
+    ctx.fillText(title, x0 + 36, 73);
+
+    var bw = 44, bh = 22, bx0 = x1 - bw, by0 = 56;
+    ctx.fillStyle = '#E8F3FF';
+    rr(ctx, bx0, by0, bw, bh, 11); ctx.fill();
+    ctx.fillStyle = '#1B64DA';
+    ctx.font = '800 11px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('5km', bx0 + bw / 2, by0 + bh / 2 + 1);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+
+    // 큰 거리 숫자
+    var bigTxt = (r.d / 1000).toFixed(1) + 'km';
+    ctx.fillStyle = v.color;
+    ctx.font = '800 54px ' + FONT;
+    ctx.fillText(bigTxt, x0 - 2, 146);
+
+    // 상태 배지
+    ctx.font = '700 15px ' + FONT;
+    var btw = ctx.measureText(v.title).width;
+    var badgeW = btw + 44, badgeH = 30, badgeY = 158;
+    ctx.fillStyle = v.bg;
+    rr(ctx, x0, badgeY, badgeW, badgeH, 15); ctx.fill();
+    ctx.save();
+    ctx.globalAlpha = 0.28; ctx.strokeStyle = v.color; ctx.lineWidth = 1.2;
+    rr(ctx, x0 + 0.6, badgeY + 0.6, badgeW - 1.2, badgeH - 1.2, 14.4); ctx.stroke();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(x0 + 17, badgeY + 15, 4.5, 0, Math.PI * 2); ctx.fillStyle = v.color; ctx.fill();
+    ctx.fillStyle = v.color; ctx.font = '700 15px ' + FONT;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(v.title, x0 + 29, badgeY + 15 + 1);
+    ctx.textBaseline = 'alphabetic';
+
+    // 한 줄 실측
+    ctx.fillStyle = '#6B7684';
+    ctx.font = '600 13.5px ' + FONT;
+    ctx.fillText('실측 ' + fmtM(r.d) + ' (' + (r.d / 1000).toFixed(3) + 'km)', x0, 214);
+
+    // 작은 pill (동 중심 추정 · 경계 구간)
+    var flagY = 228, flagH = 26, flagGap = 6, flagX = x0, hasFlag = false;
+    function placeFlag(text, bg, fg) {
+      ctx.font = '700 11px ' + FONT;
+      var pw2 = ctx.measureText(text).width + 22;
+      if (flagX + pw2 > x1) { flagX = x0; flagY += flagH + flagGap; }
+      ctx.fillStyle = bg; rr(ctx, flagX, flagY, pw2, flagH, 13); ctx.fill();
+      ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = '700 11px ' + FONT;
+      ctx.fillText(text, flagX + 11, flagY + flagH / 2 + 1);
+      ctx.textBaseline = 'alphabetic';
+      flagX += pw2 + flagGap;
+      hasFlag = true;
+    }
+    if (r.dong) {
+      var who = (r.dongA && r.dongB) ? ' (A·B)' : (r.dongA ? ' (A)' : ' (B)');
+      placeFlag('동 중심 기준 추정' + who, '#FFFBEB', '#B45309');
+    }
+    if (r.nearBoundary) placeFlag('4.95~5.0km 경계 구간', '#FFFBEB', '#B45309');
+
+    var curY = hasFlag ? flagY + flagH + 12 : 266;
+    curY = drawCanvasPointCompact(ctx, 'A', '#3182F6', pointLabelCanvas('개통 매장 (A)', r.a), r.a, x0, curY, w);
+    curY = drawCanvasPointCompact(ctx, 'B', '#E11D48', pointLabelCanvas('첫콜 위치 (B)', r.b), r.b, x0, curY + 10, w);
+
+    // 하단: 측정 일시 + 기준 각주
+    ctx.strokeStyle = '#EEF1F4'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, 588); ctx.lineTo(x1, 588); ctx.stroke();
+
+    ctx.fillStyle = '#333D4B';
+    ctx.font = '600 12px ' + FONT;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('측정 일시: ' + fmtKst(r.ts) + ' (KST)', x0, 610);
+
     ctx.fillStyle = '#8B95A1';
-    ctx.font = '600 12.5px ' + FONT;
-    ctx.fillText(d > 0.01 ? (dirName(brg) + ' ' + Math.round(brg) + '°') : '동일 위치', px + pw - 24, ly);
-    ctx.textAlign = 'left';
+    ctx.font = '500 10.5px ' + FONT;
+    ctx.fillText('※ WGS84 타원체 직선거리(Vincenty) 기준 · 판정은 실측 m 기준', x0, 632);
+    ctx.fillText('기준: 5,000m 이하 소명 가능 / 5,000~5,100m 경계 초과', x0, 646);
+    ctx.fillText('5,100m 초과 소명 불가', x0, 660);
+  }
+
+  function drawResultCard(ctx, r, mapView) {
+    ctx.fillStyle = '#F2F4F6';
+    ctx.fillRect(0, 0, CARD_W, CARD_H);
+
+    // 왼쪽 슬림 패널
+    ctx.save();
+    ctx.shadowColor = 'rgba(25,31,40,0.10)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = '#FFFFFF';
+    rr(ctx, CARD_L.x, CARD_L.y, CARD_L.w, CARD_L.h, 24); ctx.fill();
+    ctx.restore();
+
+    drawLeftPanel(ctx, r);
+
+    // 오른쪽 지도 패널 (실제 타일 → 실패 시 도식 폴백)
+    if (mapView && mapView.plan && mapView.tiles && mapView.tiles.length) {
+      drawRealMap(ctx, r, mapView.plan, mapView.tiles);
+    } else {
+      drawSchemaMap(ctx, r, CARD_M.x, CARD_M.y, CARD_M.w, CARD_M.h);
+    }
   }
 
   function buildResultCanvas(r) {
-    var W = 1200, H = 700;
     var c = document.createElement('canvas');
-    c.width = W; c.height = H;
+    c.width = CARD_W; c.height = CARD_H;
     var ctx = c.getContext('2d');
-    var v = r.verdict;
-
-    // canvas background
-    ctx.fillStyle = '#F2F4F6';
-    ctx.fillRect(0, 0, W, H);
-
-    // white card with soft shadow
-    ctx.save();
-    ctx.shadowColor = 'rgba(25,31,40,0.10)';
-    ctx.shadowBlur = 28;
-    ctx.shadowOffsetY = 8;
-    ctx.fillStyle = '#FFFFFF';
-    rr(ctx, 20, 20, W - 40, H - 40, 28); ctx.fill();
-    ctx.restore();
-
-    // header
-    ctx.fillStyle = '#3182F6';
-    rr(ctx, 60, 56, 28, 28, 9); ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 16px ' + FONT;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('5', 74, 71);
-
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#191F28';
-    ctx.font = '800 21px ' + FONT;
-    var brandW = ctx.measureText('첫콜 직선거리').width;
-    ctx.fillText('첫콜 직선거리', 98, 76);
-    ctx.fillStyle = '#8B95A1';
-    ctx.font = '700 13px ' + FONT;
-    ctx.fillText('5km 기준', 98 + brandW + 10, 75);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#8B95A1';
-    ctx.font = '500 14px ' + FONT;
-    ctx.fillText(fmtKst(r.ts) + ' KST', 1140, 76);
-    ctx.textAlign = 'left';
-
-    // big distance block
-    ctx.fillStyle = '#6B7684';
-    ctx.font = '700 15px ' + FONT;
-    ctx.fillText('A 개통 매장  →  B 첫콜 위치', 60, 142);
-
-    ctx.fillStyle = v.color;
-    ctx.font = '800 104px ' + FONT;
-    var bigTxt = (r.d / 1000).toFixed(1) + 'km';
-    ctx.fillText(bigTxt, 56, 252);
-    var bigW = ctx.measureText(bigTxt).width;
-
-    // verdict badge
-    ctx.font = '700 20px ' + FONT;
-    var bTxt = v.title;
-    var btw = ctx.measureText(bTxt).width;
-    var bw = btw + 64, bh = 46;
-    var bx0 = 60 + bigW + 22, by0 = 208;
-    if (bx0 + bw > 690) bx0 = 60;
-    ctx.fillStyle = v.bg;
-    rr(ctx, bx0, by0, bw, bh, 23); ctx.fill();
-    ctx.beginPath(); ctx.arc(bx0 + 24, by0 + bh / 2, 5.5, 0, Math.PI * 2); ctx.fillStyle = v.color; ctx.fill();
-    ctx.fillStyle = v.color;
-    ctx.font = '700 20px ' + FONT;
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(bTxt, bx0 + 38, by0 + bh / 2 + 1);
-    ctx.textBaseline = 'alphabetic';
-
-    ctx.fillStyle = '#6B7684';
-    ctx.font = '600 18px ' + FONT;
-    ctx.fillText('실측 ' + fmtM(r.d) + ' (' + (r.d / 1000).toFixed(3) + 'km) · WGS84 직선거리', 60, 298);
-
-    // flags row
-    var pillY = 336;
-    var pillX = 60;
-    var hasFlag = false;
-    if (r.dong) {
-      var who = (r.dongA && r.dongB) ? ' (A·B)' : (r.dongA ? ' (A)' : ' (B)');
-      pillX += drawCanvasPill(ctx, pillX, pillY, '동 중심 기준 추정' + who, '#FFFBEB', '#D97706', '#B45309') + 8;
-      hasFlag = true;
-    }
-    if (r.nearBoundary) {
-      drawCanvasPill(ctx, pillX, pillY, '4.95~5.0km 경계 구간 · 재확인 권장', '#FFFBEB', '#D97706', '#B45309');
-      hasFlag = true;
-    }
-
-    // A/B point cards
-    var curY = hasFlag ? 368 : 336;
-    var cardW = 620;
-    curY = drawCanvasPoint(ctx, 'A', '#3182F6', pointLabelCanvas('개통 매장 (A)', r.a), r.a, 60, curY, cardW);
-    curY = drawCanvasPoint(ctx, 'B', '#E11D48', pointLabelCanvas('첫콜 위치 (B)', r.b), r.b, 60, curY + 10, cardW);
-
-    // footer
-    ctx.fillStyle = '#333D4B';
-    ctx.font = '600 15px ' + FONT;
-    ctx.textAlign = 'left';
-    ctx.fillText('측정 일시: ' + fmtKst(r.ts) + ' (KST)', 60, 622);
-    ctx.fillStyle = '#8B95A1';
-    ctx.font = '500 12.5px ' + FONT;
-    ctx.fillText('※ WGS84 타원체 직선거리(Vincenty) 기준 · 판정은 반올림 전 실측 m 기준', 60, 644);
-    ctx.fillText('기준: 5,000m 이하 소명 가능 / 5,000~5,100m 경계 초과 / 5,100m 초과 소명 불가', 60, 662);
-
-    // right radar panel
-    drawCanvasRadar(ctx, r, 716, 124, 424, 532);
-
+    drawResultCard(ctx, r, null);
     return c;
   }
 
@@ -1585,24 +1810,40 @@
   function saveImage(kind) {
     if (!state.current) return;
     var r = state.current;
+    var btn = $(kind === 'jpeg' ? 'saveJpg' : 'savePng');
+    var oldLabel = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '지도 저장 중...'; }
+    var restored = false;
+    function restoreBtn() {
+      if (restored) return;
+      restored = true;
+      if (btn) { btn.disabled = false; btn.textContent = oldLabel; }
+    }
+    var mime = kind === 'jpeg' ? 'image/jpeg' : 'image/png';
+    var ext = kind === 'jpeg' ? 'jpg' : 'png';
+    var filename = buildFilename(r, ext);
     try {
-      var canvas = buildResultCanvas(r);
-      var mime = kind === 'jpeg' ? 'image/jpeg' : 'image/png';
-      var ext = kind === 'jpeg' ? 'jpg' : 'png';
-      var filename = buildFilename(r, ext);
-      if (canvas.toBlob) {
-        canvas.toBlob(function (blob) {
-          if (!blob) {
-            toast('이미지 생성에 실패했습니다. 다시 시도해 주세요.');
-            return;
-          }
-          downloadBlob(blob, filename);
-          toast((kind === 'jpeg' ? 'JPG' : 'PNG') + ' 이미지를 저장했습니다: ' + filename);
-        }, mime, 0.92);
-      } else {
-        fallbackDataUrl(canvas, mime, filename);
-      }
+      buildResultCanvasAsync(r).then(function (canvas) {
+        if (canvas.toBlob) {
+          canvas.toBlob(function (blob) {
+            restoreBtn();
+            if (!blob) {
+              toast('이미지 생성에 실패했습니다. 다시 시도해 주세요.');
+              return;
+            }
+            downloadBlob(blob, filename);
+            toast((kind === 'jpeg' ? 'JPG' : 'PNG') + ' 이미지를 저장했습니다: ' + filename);
+          }, mime, 0.92);
+        } else {
+          fallbackDataUrl(canvas, mime, filename);
+          restoreBtn();
+        }
+      }).catch(function () {
+        restoreBtn();
+        toast('이미지 생성 중 문제가 생겼습니다.');
+      });
     } catch (e) {
+      restoreBtn();
       toast('이미지 생성 중 문제가 생겼습니다.');
     }
   }
@@ -2191,6 +2432,9 @@
     localBearing: localBearing,
     dirName: dirName,
     buildResultCanvas: buildResultCanvas,
+    buildResultCanvasAsync: buildResultCanvasAsync,
+    planMapView: planMapView,
+    drawResultCard: drawResultCard,
     buildSvgMap: buildSvgMap,
     buildComplaintText: buildComplaintText,
     buildResult: buildResult,
