@@ -1,0 +1,1980 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>첫콜부정합 직선거리 5km 소명 확인 | 업무용 확인기</title>
+<meta name="description" content="개통 매장(A)과 첫콜 위치(B)의 WGS84 직선거리를 계산해 5km 소명 가능 여부를 판정하는 업무용 확인기입니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b3d66'/%3E%3Ctext x='50' y='68' text-anchor='middle' font-size='54' fill='%23ffffff' font-family='Arial' font-weight='700'%3E5%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --navy:#0b3d66; --navy-dark:#082f4f; --navy-soft:#e8f0f8;
+    --accent:#0b6bcb; --accent-dark:#0957a6;
+    --green:#0a6b35; --green-soft:#e5f6ec; --green-line:#1db954;
+    --amber:#b45309; --amber-soft:#fff6e0; --amber-line:#e79a1b;
+    --red:#b3261e; --red-soft:#fdeceb; --red-line:#e05a52;
+    --ink:#15202b; --ink-2:#334155; --muted:#5b6b78; --line:#dbe3ec; --line-soft:#edf1f6;
+    --bg:#eef2f6;
+  }
+  *{ box-sizing:border-box; }
+  [hidden]{ display:none !important; }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    font-size:15px; line-height:1.55;
+  }
+  button, input{ font-family:inherit; }
+  a{ color:var(--accent); }
+
+  /* ---------- header ---------- */
+  .hero{
+    background:linear-gradient(135deg,#082c4b 0%, #0b3d66 55%, #11558f 100%);
+    color:#fff; padding:26px 20px 18px;
+  }
+  .hero-inner{ max-width:1040px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:20px; }
+  .hero-main{ min-width:0; }
+  .eyebrow{ font-size:12.5px; font-weight:700; letter-spacing:.4px; color:#a9d2f5; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .eyebrow .dot{ opacity:.6; }
+  .hero h1{ margin:5px 0 0; font-size:28px; letter-spacing:-0.6px; line-height:1.28; font-weight:800; }
+  .hero p{ margin:6px 0 0; color:#d5e6f6; font-size:14px; }
+  .hero-stamp{
+    flex:0 0 auto; width:92px; height:92px; border:2px solid rgba(255,255,255,.55); border-radius:16px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.1;
+    background:rgba(255,255,255,.07);
+  }
+  .stamp-top,.stamp-sub{ font-size:10.5px; letter-spacing:1px; color:#c7e0f7; font-weight:700; }
+  .stamp-num{ font-size:34px; font-weight:800; letter-spacing:-1px; margin:1px 0; }
+  .stamp-num small{ font-size:15px; font-weight:700; margin-left:1px; letter-spacing:0; }
+  .hero-steps{ max-width:1040px; margin:14px auto 0; display:flex; flex-wrap:wrap; gap:8px; }
+  .hero-steps span{
+    display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; color:#e6f1fb;
+    background:rgba(255,255,255,.11); border:1px solid rgba(255,255,255,.18); padding:4px 11px 4px 5px; border-radius:999px;
+  }
+  .hero-steps b{
+    display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%;
+    background:#fff; color:var(--navy); font-size:11px; font-weight:800;
+  }
+
+  main{ max-width:1040px; margin:0 auto; padding:18px 20px 64px; }
+  .card{
+    background:#fff; border:1px solid var(--line); border-radius:14px; padding:22px 24px;
+    box-shadow:0 1px 2px rgba(15,23,42,.04), 0 10px 26px -22px rgba(15,23,42,.28);
+    margin-top:16px;
+  }
+  .card h2{
+    margin:0 0 14px; font-size:17.5px; letter-spacing:-0.3px; display:flex; align-items:center; gap:9px;
+  }
+  .num{
+    display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; flex:0 0 24px;
+    border-radius:6px; background:var(--navy); color:#fff; font-size:12.5px; font-weight:800;
+  }
+  .card-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+  .card-head h2{ margin:0; }
+  .help{ margin:0 0 12px; font-size:13.6px; color:var(--muted); line-height:1.65; }
+  .help b{ color:var(--ink-2); }
+
+  .pill{
+    display:inline-flex; align-items:center; gap:5px; padding:4px 11px; border-radius:999px;
+    font-size:12px; font-weight:800; border:1px solid transparent; white-space:nowrap;
+  }
+  .pill::before{ content:""; width:7px; height:7px; border-radius:50%; background:currentColor; opacity:.75; }
+  .pill.gray{ background:#f1f5f9; color:#64748b; border-color:#dbe3ec; }
+  .pill.green{ background:var(--green-soft); color:var(--green); border-color:#8fd9ad; }
+  .pill.yellow{ background:#fef9c3; color:#8a6100; border-color:#f3d65b; }
+  .pill.red{ background:var(--red-soft); color:var(--red); border-color:#f0a8a2; }
+
+  .key-row{ display:flex; gap:8px; flex-wrap:wrap; align-items:stretch; }
+  .key-row input{
+    flex:1 1 300px; min-width:0; height:44px; padding:0 12px; border:1px solid #c3ceda; border-radius:9px;
+    font-size:14px; background:#fff; color:var(--ink);
+  }
+  .key-row input:focus, .field input:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(11,107,203,.16); }
+  #kakaoKey{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:13.5px; }
+
+  .btn{
+    appearance:none; border:1px solid #c3ceda; background:#fff; color:var(--ink);
+    border-radius:9px; padding:10px 14px; font-weight:700; font-size:14px; cursor:pointer;
+    transition:background .12s, border-color .12s, box-shadow .12s, transform .04s; line-height:1.25; white-space:nowrap;
+  }
+  .btn:hover{ background:#f6f9fc; border-color:#94a6b8; }
+  .btn:active{ transform:translateY(1px); }
+  .btn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .btn:disabled{ opacity:.55; cursor:not-allowed; }
+  .btn.primary{ background:var(--accent); border-color:var(--accent); color:#fff; box-shadow:0 4px 12px -6px rgba(11,107,203,.55); }
+  .btn.primary:hover{ background:var(--accent-dark); border-color:var(--accent-dark); }
+  .btn.save{ background:var(--green); border-color:var(--green); color:#fff; box-shadow:0 4px 12px -6px rgba(10,107,53,.55); }
+  .btn.save:hover{ background:#085a2c; border-color:#085a2c; }
+  .btn.danger-ghost{ color:var(--red); border-color:#eab0ab; }
+  .btn.danger-ghost:hover{ background:#fdf3f2; border-color:#dd8b84; }
+  .btn.small{ padding:6px 10px; font-size:12.5px; border-radius:7px; }
+  .btn.big{ padding:13px 26px; font-size:16px; }
+  .btn.demo{ border-style:dashed; font-weight:700; background:#fbfdff; }
+  .btn.demo-pass{ border-color:#8fd9ad; color:var(--green); background:#f3fbf6; }
+  .btn.demo-pass:hover{ background:var(--green-soft); }
+  .btn.demo-fail{ border-color:#eab0ab; color:var(--red); background:#fef6f5; }
+  .btn.demo-fail:hover{ background:var(--red-soft); }
+
+  .sdk-msg{ margin-top:12px; padding:10px 14px; border-radius:9px; font-size:13.4px; line-height:1.65; border:1px solid; }
+  .sdk-msg.info{ background:#eff6ff; border-color:#bfdbfe; color:#1e40af; }
+  .sdk-msg.ok{ background:var(--green-soft); border-color:#8fd9ad; color:var(--green); }
+  .sdk-msg.error{ background:var(--red-soft); border-color:#eda6a0; color:#8f1d17; }
+  .sdk-msg ul{ margin:6px 0 0; padding-left:20px; }
+  .sdk-msg li{ margin:2px 0; }
+  .sdk-msg code{ background:#fff; border:1px solid #f0c5c1; border-radius:5px; padding:1px 6px; font-size:12.8px; color:#9e2a22; }
+
+  .guide-box{
+    margin-top:14px; padding:13px 16px; background:#f7fafc; border:1px solid var(--line); border-left:4px solid var(--accent);
+    border-radius:8px; font-size:13.4px; color:var(--ink-2);
+  }
+  .domain-row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 0 4px; }
+  .domain-row code{
+    background:#fff; border:1px solid #b9c8d8; border-radius:7px; padding:6px 10px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:14px; font-weight:700;
+    color:var(--navy); user-select:all;
+  }
+  details{ margin-top:6px; }
+  summary{ cursor:pointer; font-weight:700; color:var(--accent-dark); font-size:13.4px; }
+  details ol{ margin:8px 0 0; padding-left:20px; }
+  details li{ margin:4px 0; }
+  details code{ background:#fff; border:1px solid var(--line); border-radius:4px; padding:1px 5px; font-size:12.6px; }
+
+  .field-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .field{ display:flex; flex-direction:column; gap:6px; }
+  .field-label{ font-size:13.5px; font-weight:700; color:var(--ink-2); display:flex; align-items:center; gap:7px; }
+  .tag{
+    display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px;
+    border-radius:6px; color:#fff; font-size:12.5px; font-weight:800; flex:0 0 22px;
+  }
+  .tag-a{ background:var(--accent); }
+  .tag-b{ background:#dc2626; }
+  .field input{
+    width:100%; height:46px; padding:0 12px; border:1px solid #c3ceda; border-radius:9px; font-size:15px;
+    background:#fff; color:var(--ink);
+  }
+  .detect-note{ min-height:18px; font-size:12.3px; color:var(--muted); }
+  .detect-note.on{ color:var(--amber); font-weight:700; }
+  .check-line{
+    display:flex; align-items:flex-start; gap:8px; margin-top:10px; font-size:13.6px; color:var(--ink-2);
+    cursor:pointer; user-select:none;
+  }
+  .check-line input{ width:18px; height:18px; margin-top:2px; accent-color:var(--accent); flex:0 0 18px; }
+  .actions{ display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; align-items:center; }
+  .demo-row{
+    display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; padding-top:12px; border-top:1px dashed var(--line);
+  }
+  .demo-label{ font-size:12.3px; font-weight:800; color:var(--muted); letter-spacing:.2px; margin-right:2px; }
+  .privacy-note{ margin:12px 0 0; font-size:12.3px; color:var(--muted); line-height:1.6; }
+  .msg{ margin-top:12px; padding:10px 14px; border-radius:9px; font-size:13.6px; border:1px solid; }
+  .msg.warn{ background:#fffbeb; border-color:#f0d48a; color:#7c4a03; }
+  .msg.error{ background:var(--red-soft); border-color:#eda6a0; color:#8f1d17; }
+  .msg.info{ background:#eff6ff; border-color:#bfdbfe; color:#1e40af; }
+
+  /* ---------- result ---------- */
+  .result-card{ border-color:#c9d6e4; }
+  .result-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .result-head h2{ margin:0; }
+  .result-head-note{ font-size:12.4px; color:var(--muted); font-weight:600; font-variant-numeric:tabular-nums; }
+  .result-summary{
+    display:flex; align-items:center; justify-content:space-between; gap:14px 18px; flex-wrap:wrap;
+    padding:16px 20px; border-radius:12px; border:1px solid; border-left-width:7px; background:#f8fafc;
+  }
+  .result-summary.summary-pass{ background:var(--green-soft); border-color:#9adcb5; border-left-color:var(--green-line); }
+  .result-summary.summary-border{ background:var(--amber-soft); border-color:#f0cf88; border-left-color:var(--amber-line); }
+  .result-summary.summary-fail{ background:var(--red-soft); border-color:#eda6a0; border-left-color:var(--red-line); }
+  .summary-main{ min-width:0; }
+  .summary-eyebrow{ font-size:12.3px; font-weight:800; color:var(--muted); letter-spacing:.1px; margin-bottom:2px; }
+  .summary-number-row{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:4px 16px; }
+  .big-distance{ font-size:64px; font-weight:800; line-height:0.98; letter-spacing:-2px; font-variant-numeric:tabular-nums; }
+  .big-distance[data-verdict="pass"]{ color:var(--green); }
+  .big-distance[data-verdict="border"]{ color:var(--amber); }
+  .big-distance[data-verdict="fail"]{ color:var(--red); }
+  .real-distance{ font-size:15px; color:var(--ink-2); font-weight:700; padding-bottom:8px; }
+  .summary-side{ display:flex; flex-direction:column; align-items:flex-end; gap:7px; margin-left:auto; }
+  .badge{
+    display:inline-flex; align-items:center; gap:6px; padding:9px 16px; border-radius:999px;
+    font-weight:800; font-size:15.5px; border:2px solid; white-space:nowrap; background:#fff;
+  }
+  .badge-pass{ color:var(--green); border-color:var(--green-line); background:#fff; }
+  .badge-border{ color:var(--amber); border-color:var(--amber-line); background:#fff; }
+  .badge-fail{ color:var(--red); border-color:var(--red-line); background:#fff; }
+  .summary-flags{ display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+  .flag{
+    display:inline-flex; align-items:center; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:800;
+    background:#fff; border:1px solid;
+  }
+  .flag-amber{ color:var(--amber); border-color:#ecc47c; }
+  .flag-blue{ color:var(--navy); border-color:#a9c2dc; }
+  .caution-box{
+    margin-top:10px; padding:10px 14px; background:#fffbeb; border:1px solid #f0d48a; border-radius:9px;
+    font-size:13px; color:#6f4506; line-height:1.65;
+  }
+  .caution-box b{ color:#5a3702; }
+
+  .result-grid{ display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:18px; margin-top:16px; align-items:start; }
+  .points{ display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .point-row{
+    display:flex; gap:12px; align-items:flex-start; padding:13px 14px;
+    background:#fbfdff; border:1px solid var(--line); border-left-width:4px; border-radius:10px;
+  }
+  .point-row.point-a{ border-left-color:var(--accent); }
+  .point-row.point-b{ border-left-color:#dc2626; }
+  .pin{
+    flex:0 0 34px; width:34px; height:34px; border-radius:8px; color:#fff; font-weight:800;
+    display:flex; align-items:center; justify-content:center; font-size:16px;
+  }
+  .pin-a{ background:var(--accent); }
+  .pin-b{ background:#dc2626; }
+  .point-body{ min-width:0; }
+  .point-label{ font-size:12.3px; color:var(--muted); font-weight:700; margin-bottom:2px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .src-tag{ font-size:10.5px; font-weight:800; color:var(--navy); background:var(--navy-soft); border:1px solid #c3d8ec; padding:1px 6px; border-radius:999px; }
+  .point-addr{ font-weight:700; font-size:15.5px; color:var(--ink); word-break:keep-all; overflow-wrap:anywhere; }
+  .point-sub{ font-size:12.8px; color:var(--muted); margin-top:2px; overflow-wrap:anywhere; }
+  .point-coord{
+    font-size:12.3px; color:var(--muted); margin-top:4px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  .map-area{ min-width:0; }
+  #kakaoMap{ width:100%; height:380px; border-radius:10px; border:1px solid var(--line); overflow:hidden; background:#e6edf4; }
+  #svgMap svg{ width:100%; height:auto; display:block; border-radius:10px; border:1px solid var(--line); }
+  .map-caption{ font-size:12.2px; color:var(--muted); margin-top:6px; line-height:1.5; }
+  .map-pin-label{
+    background:#fff; border:2px solid var(--accent); color:var(--navy); font-weight:800; font-size:12px;
+    padding:2px 8px; border-radius:999px; white-space:nowrap; box-shadow:0 1px 4px rgba(15,23,42,.22);
+    margin-top:3px; font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  }
+  .map-dist-label{
+    background:var(--navy); color:#fff; font-weight:800; font-size:12.5px; padding:3px 9px; border-radius:999px;
+    white-space:nowrap; box-shadow:0 2px 6px rgba(15,23,42,.3);
+    font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  }
+  .result-actions{ display:flex; flex-wrap:wrap; gap:9px; margin-top:18px; }
+  .print-tip{ margin-top:10px; font-size:12.4px; color:var(--muted); line-height:1.6; }
+  .print-footer{
+    margin-top:14px; padding-top:10px; border-top:1px dashed #c2cfdd; font-size:12.1px; color:var(--muted); line-height:1.6;
+  }
+
+  /* ---------- history ---------- */
+  .hist-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .hist-head h2{ margin:0; }
+  .hist-head .count{ font-size:12.5px; color:var(--muted); font-weight:700; margin-left:2px; }
+  #historyList{ display:flex; flex-direction:column; gap:6px; }
+  .hist-empty{ font-size:13.2px; color:var(--muted); padding:8px 2px; }
+  .hist-item{
+    display:flex; align-items:center; gap:10px; width:100%; text-align:left; cursor:pointer;
+    background:#fbfdff; border:1px solid var(--line); border-radius:9px; padding:9px 12px;
+    font-size:13.4px; color:var(--ink);
+  }
+  .hist-item:hover{ background:#eff6ff; border-color:#b9d3ef; }
+  .hist-time{ flex:0 0 auto; font-size:11.8px; color:var(--muted); font-weight:700; font-variant-numeric:tabular-nums; }
+  .hist-main{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .hist-main .arrow{ color:#9fb0c0; }
+  .hist-dist{ flex:0 0 auto; font-weight:800; font-variant-numeric:tabular-nums; }
+  .hist-badge{ flex:0 0 auto; font-size:11.3px; font-weight:800; padding:2px 8px; border-radius:999px; border:1px solid; }
+  .hb-pass{ background:var(--green-soft); color:var(--green); border-color:#8fd9ad; }
+  .hb-border{ background:var(--amber-soft); color:var(--amber); border-color:#ecc47c; }
+  .hb-fail{ background:var(--red-soft); color:var(--red); border-color:#eda6a0; }
+  .hist-dong{ flex:0 0 auto; font-size:11px; font-weight:800; padding:2px 7px; border-radius:999px; background:var(--amber-soft); color:var(--amber); border:1px solid #ecc47c; }
+
+  #toast{
+    position:fixed; left:50%; bottom:26px; transform:translate(-50%, 16px); opacity:0;
+    background:var(--navy-dark); color:#fff; padding:11px 18px; border-radius:999px; font-size:13.3px; font-weight:700;
+    z-index:1000; pointer-events:none; transition:opacity .18s, transform .18s; max-width:calc(100vw - 32px);
+    box-shadow:0 8px 24px rgba(8,47,79,.35); text-align:center;
+  }
+  #toast.show{ opacity:1; transform:translate(-50%, 0); }
+
+  .print-only{ display:none; }
+
+  @media (max-width: 860px){
+    .field-grid{ grid-template-columns:1fr; }
+    .result-grid{ grid-template-columns:1fr; }
+    .big-distance{ font-size:54px; }
+    .result-actions .btn{ flex:1 1 100%; }
+    .actions .btn{ flex:1 1 100%; white-space:normal; }
+    .key-row .btn{ flex:1 1 auto; }
+    .summary-side{ align-items:flex-start; margin-left:0; }
+    .summary-flags{ justify-content:flex-start; }
+  }
+  @media (max-width: 600px){
+    .hero{ padding:20px 14px 14px; }
+    .hero h1{ font-size:21px; }
+    .hero-stamp{ width:74px; height:74px; border-radius:13px; }
+    .stamp-num{ font-size:27px; }
+    .stamp-top,.stamp-sub{ font-size:9px; }
+    main{ padding:8px 12px 48px; }
+    .card{ padding:16px 14px; border-radius:12px; }
+    .big-distance{ font-size:46px; }
+    .badge{ font-size:13.5px; padding:8px 12px; }
+    .real-distance{ font-size:13.5px; padding-bottom:5px; }
+    .summary-number-row{ gap:2px 10px; }
+    .key-row input{ flex-basis:100%; }
+    .field input, .key-row input{ font-size:16px; }
+    .hist-main{ font-size:12.4px; }
+    .hist-item{ gap:7px; padding:8px 9px; }
+    .demo-label{ width:100%; }
+  }
+
+  @media print{
+    @page{ margin:10mm; }
+    html, body{ background:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .no-print, .hero, #keyPanel, #inputPanel, #historyPanel, .print-tip, #searchMsg{ display:none !important; }
+    main{ max-width:none; padding:0; margin:0; }
+    .card{ box-shadow:none; border:0; padding:0; margin:0; border-radius:0; }
+    #resultSection[hidden]{ display:none !important; }
+    .print-only{ display:block; }
+    .print-title{ border-bottom:2.5px solid var(--navy); padding-bottom:8px; margin-bottom:12px; }
+    .pt-main{ font-size:22px; font-weight:800; color:var(--navy); letter-spacing:-0.4px; }
+    .pt-sub{ font-size:11.5px; color:var(--muted); margin-top:2px; }
+    .result-grid{ grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:12px; }
+    #kakaoMap{ height:355px !important; }
+    #svgMap{ break-inside:avoid; }
+    .result-actions{ display:none !important; }
+    .result-card{ break-inside:avoid; }
+    .result-summary{ break-inside:avoid; }
+    .point-row{ break-inside:avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-main">
+      <div class="eyebrow">업무용 소명 확인기 <span class="dot">·</span> WGS84 타원체 직선거리 <span class="dot">·</span> Vincenty 정밀 계산</div>
+      <h1>첫콜부정합 직선거리 5km 소명 확인</h1>
+      <p>A(개통 매장) ↔ B(첫콜 위치)의 직선거리를 정확히 측정해 5km 소명 가능 여부를 판정합니다.</p>
+    </div>
+    <div class="hero-stamp" aria-hidden="true">
+      <div class="stamp-top">소명 기준</div>
+      <div class="stamp-num">5<small>km</small></div>
+      <div class="stamp-sub">직선거리</div>
+    </div>
+  </div>
+  <div class="hero-steps no-print">
+    <span><b>1</b> 카카오 키 저장(선택)</span>
+    <span><b>2</b> A·B 주소 입력</span>
+    <span><b>3</b> 확인 · 이미지 저장 · 인쇄</span>
+  </div>
+</header>
+
+<main>
+  <!-- 1. 카카오 키 -->
+  <section class="card no-print" id="keyPanel">
+    <div class="card-head">
+      <h2><span class="num">1</span> 카카오 JavaScript 키 설정</h2>
+      <span id="keyStatus" class="pill gray">키 없음</span>
+    </div>
+    <p class="help">
+      주소 검색과 실제 지도를 쓰려면 카카오 <b>JavaScript 키</b>가 필요합니다. 키는 <b>이 브라우저(localStorage)에만</b> 저장되며 서버로 보내지 않습니다.
+      키가 없어도 아래 <b>데모 버튼 2개</b>로 계산·도식 지도·이미지 저장을 바로 체험할 수 있습니다.
+    </p>
+    <div class="key-row">
+      <input id="kakaoKey" type="password" placeholder="카카오 JavaScript 키 붙여넣기 (32자리)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="카카오 JavaScript 키">
+      <button id="toggleKey" class="btn" type="button" title="키 보기/숨기기">👁 보기</button>
+      <button id="saveKey" class="btn primary" type="button">적용·저장</button>
+      <button id="deleteKey" class="btn danger-ghost" type="button">키 삭제</button>
+    </div>
+    <div id="sdkMessage" class="sdk-msg" role="status" aria-live="polite" hidden></div>
+    <div class="guide-box">
+      <div>
+        카카오 개발자 콘솔에서 <b>[내 애플리케이션] &gt; [앱 설정] &gt; [플랫폼 키] &gt; [JavaScript 키] &gt; [JavaScript SDK 도메인]</b>에 아래 도메인을 등록하세요.
+      </div>
+      <div class="domain-row">
+        <code id="domainText">https://dormang89.github.io</code>
+        <button id="copyDomain" class="btn small" type="button">📋 복사</button>
+      </div>
+      <details>
+        <summary>처음이라면: 카카오 콘솔 등록 순서 보기</summary>
+        <ol>
+          <li><b>developers.kakao.com</b> 로그인 → 내 애플리케이션 → 사용할 앱 선택 (없으면 [애플리케이션 추가하기])</li>
+          <li>앱 설정 → 플랫폼 → <b>Web 플랫폼 등록</b> → 사이트 도메인에 <code>https://dormang89.github.io</code> 입력 → 저장 (끝에 <b>/ 없이</b>, https 포함)</li>
+          <li>앱 설정 → 플랫폼 키 → <b>JavaScript 키</b> 복사 → 위 입력 칸에 붙여넣고 <b>[적용·저장]</b></li>
+          <li>플랫폼 키 → JavaScript 키 → <b>[JavaScript SDK 도메인]</b>에도 <code>https://dormang89.github.io</code> 추가</li>
+          <li>도메인을 새로 등록했다면 1~2분 뒤 [적용·저장]을 다시 눌러 주세요.</li>
+        </ol>
+      </details>
+    </div>
+  </section>
+
+  <!-- 2. 주소 입력 -->
+  <section class="card no-print" id="inputPanel">
+    <h2><span class="num">2</span> 주소 입력</h2>
+    <div class="field-grid">
+      <label class="field">
+        <span class="field-label"><span class="tag tag-a">A</span> 개통 매장 주소</span>
+        <input id="addrA" type="text" placeholder="예: 서울 성북구 석관동 123-4 (또는 매장명)" autocomplete="off" spellcheck="false">
+        <span class="detect-note" id="noteA"></span>
+      </label>
+      <label class="field">
+        <span class="field-label"><span class="tag tag-b">B</span> 첫콜 위치</span>
+        <input id="addrB" type="text" placeholder="예: 서울 강남구 테헤란로 123 (또는 첫콜 상호·역명)" autocomplete="off" spellcheck="false">
+        <span class="detect-note" id="noteB"></span>
+      </label>
+    </div>
+    <label class="check-line">
+      <input id="dongMode" type="checkbox">
+      <span>동까지만 입력(중심 추정) — 동 이름만 넣어도 동 중심 좌표로 계산합니다. (주소가 ‘~동’으로 끝나면 자동 감지)</span>
+    </label>
+    <div class="actions">
+      <button id="checkBtn" class="btn primary big" type="button">직선거리 확인</button>
+      <button id="swapBtn" class="btn" type="button" title="A주소와 B주소를 서로 바꿉니다">⇄ A ↔ B 바꾸기</button>
+    </div>
+    <div class="demo-row">
+      <span class="demo-label">키 없이 체험</span>
+      <button id="demoPass" class="btn demo demo-pass" type="button">데모: 5km 이내 (홍대입구↔신촌, 약 1.1km)</button>
+      <button id="demoFail" class="btn demo demo-fail" type="button">데모: 5km 초과 (서울시청↔강남역, 약 8.8km)</button>
+    </div>
+    <p class="privacy-note">🔒 입력한 주소는 외부에 저장되지 않습니다. 주소→좌표 변환을 위해 카카오맵에만 전달되며, 최근 확인 내역은 이 브라우저(localStorage)에만 남습니다.</p>
+    <div id="searchMsg" class="msg" role="status" aria-live="polite" hidden></div>
+  </section>
+
+  <!-- 3. 결과 -->
+  <section class="card result-card" id="resultSection" hidden>
+    <div class="print-only print-title">
+      <div class="pt-main">첫콜부정합 직선거리 소명 확인서</div>
+      <div class="pt-sub">WGS84 타원체 직선거리(Vincenty) 기준 · 판정은 반올림 전 실측 m 기준</div>
+    </div>
+    <div class="result-head no-print">
+      <h2><span class="num">3</span> 직선거리 결과</h2>
+      <span class="result-head-note" id="resultTimeSmall"></span>
+    </div>
+
+    <div class="result-summary summary-pass" id="resultSummary">
+      <div class="summary-main">
+        <div class="summary-eyebrow">A(개통 매장) → B(첫콜 위치) 직선거리</div>
+        <div class="summary-number-row">
+          <div class="big-distance" id="bigDistance">—</div>
+          <div class="real-distance" id="realDistance">—</div>
+        </div>
+      </div>
+      <div class="summary-side">
+        <div id="verdictBadge" class="badge badge-pass">—</div>
+        <div class="summary-flags">
+          <span id="nearWarn" class="flag flag-amber" hidden>⚠️ 4.95~5.0km 경계 구간 · 재확인 권장</span>
+          <span id="dongWarn" class="flag flag-amber" hidden>※ 동 중심 기준 추정</span>
+        </div>
+      </div>
+    </div>
+    <div id="cautionBox" class="caution-box" hidden></div>
+
+    <div class="result-grid">
+      <div class="points" id="pointsBox"></div>
+      <div class="map-area">
+        <div id="kakaoMap" hidden></div>
+        <div id="svgMap"></div>
+        <div class="map-caption" id="mapCaption"></div>
+      </div>
+    </div>
+
+    <div class="result-actions no-print">
+      <button id="savePng" class="btn save" type="button">📥 결과 카드 이미지 저장 (PNG)</button>
+      <button id="saveJpg" class="btn" type="button">JPG로 저장</button>
+      <button id="printBtn" class="btn" type="button">🖨️ 지도 포함 인쇄 / 캡처 화면</button>
+      <button id="copyComplaint" class="btn" type="button">📋 소명 문구 복사</button>
+    </div>
+    <div class="print-tip no-print">💡 인쇄 대화상자에서 ‘PDF로 저장’도 가능 · <b>Win+Shift+S</b>로 화면을 깔끔하게 캡처할 수 있어요. 저장한 결과 이미지(PNG 1200×700)는 MS 엑셀에서 그림을 선택한 뒤 <b>[셀에 배치]</b>로 넣으면 정렬해도 밀리지 않습니다.</div>
+    <div class="print-footer">
+      ※ WGS84 타원체 직선거리(Vincenty) 기준 · 판정은 반올림 전 실측 m 기준 (5,000m 이하 소명 가능 / 5,000~5,100m 경계 초과 / 5,100m 초과 소명 불가) · 측정 일시 <span id="printTime">—</span>
+    </div>
+  </section>
+
+  <!-- 4. 최근 확인 내역 -->
+  <section class="card no-print" id="historyPanel">
+    <div class="hist-head">
+      <h2><span class="num">4</span> 최근 확인 내역 <span class="count" id="historyCount"></span></h2>
+      <button id="clearHistory" class="btn small danger-ghost" type="button">전체 삭제</button>
+    </div>
+    <div id="historyList"></div>
+  </section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var DOMAIN = 'https://dormang89.github.io';
+  var KEY_STORAGE = 'fc_kakao_js_key_v1';
+  var HIST_STORAGE = 'fc_history_v1';
+  var FONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",sans-serif';
+
+  var WGS84_A = 6378137.0;
+  var WGS84_F = 1 / 298.257223563;
+  var WGS84_B = WGS84_A * (1 - WGS84_F);
+
+  var state = {
+    key: '',
+    sdkStatus: 'none',   // none | loading | ready | error
+    sdkMessage: '',
+    sdkAttempt: 0,
+    sdkTimer: null,
+    mapError: false,
+    current: null,
+    map: null,
+    overlays: []
+  };
+
+  var DEMOS = {
+    pass: {
+      a: { addr: '홍대입구역', input: '홍대입구역', name: '홍대입구역', lat: 37.5572, lng: 126.9245, demo: true, source: 'demo' },
+      b: { addr: '신촌역', input: '신촌역', name: '신촌역', lat: 37.5551, lng: 126.9369, demo: true, source: 'demo' }
+    },
+    fail: {
+      a: { addr: '서울시청', input: '서울시청', name: '서울시청', lat: 37.5665, lng: 126.9780, demo: true, source: 'demo' },
+      b: { addr: '강남역', input: '강남역', name: '강남역', lat: 37.4979, lng: 127.0276, demo: true, source: 'demo' }
+    }
+  };
+
+  function $(id) { return document.getElementById(id); }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  /* ================= WGS84 geodesic (Vincenty inverse) ================= */
+  function vincentyInverse(lat1, lon1, lat2, lon2) {
+    var rad = Math.PI / 180;
+    if (Math.abs(lat1 - lat2) < 1e-12 && Math.abs(lon1 - lon2) < 1e-12) return 0;
+    var phi1 = lat1 * rad, phi2 = lat2 * rad;
+    var L = (lon2 - lon1) * rad;
+    var U1 = Math.atan((1 - WGS84_F) * Math.tan(phi1));
+    var U2 = Math.atan((1 - WGS84_F) * Math.tan(phi2));
+    var sinU1 = Math.sin(U1), cosU1 = Math.cos(U1);
+    var sinU2 = Math.sin(U2), cosU2 = Math.cos(U2);
+    var lambda = L, lambdaP, iterLimit = 200;
+    var sinLambda, cosLambda, sinSigma, cosSigma, sigma, sinAlpha, cosSqAlpha, cos2SigmaM, C;
+    do {
+      sinLambda = Math.sin(lambda);
+      cosLambda = Math.cos(lambda);
+      var t1 = cosU2 * sinLambda;
+      var t2 = cosU1 * sinU2 - sinU1 * cosU2 * cosLambda;
+      sinSigma = Math.sqrt(t1 * t1 + t2 * t2);
+      if (sinSigma === 0) return 0;
+      cosSigma = sinU1 * sinU2 + cosU1 * cosU2 * cosLambda;
+      sigma = Math.atan2(sinSigma, cosSigma);
+      sinAlpha = cosU1 * cosU2 * sinLambda / sinSigma;
+      cosSqAlpha = 1 - sinAlpha * sinAlpha;
+      cos2SigmaM = cosSqAlpha !== 0 ? cosSigma - 2 * sinU1 * sinU2 / cosSqAlpha : 0;
+      C = WGS84_F / 16 * cosSqAlpha * (4 + WGS84_F * (4 - 3 * cosSqAlpha));
+      lambdaP = lambda;
+      lambda = L + (1 - C) * WGS84_F * sinAlpha * (sigma + C * sinSigma * (cos2SigmaM + C * cosSigma * (-1 + 2 * cos2SigmaM * cos2SigmaM)));
+    } while (Math.abs(lambda - lambdaP) > 1e-12 && --iterLimit > 0);
+    if (iterLimit === 0) return haversine(lat1, lon1, lat2, lon2);
+    var uSq = cosSqAlpha * (WGS84_A * WGS84_A - WGS84_B * WGS84_B) / (WGS84_B * WGS84_B);
+    var A = 1 + uSq / 16384 * (4096 + uSq * (-768 + uSq * (320 - 175 * uSq)));
+    var B = uSq / 1024 * (256 + uSq * (-128 + uSq * (74 - 47 * uSq)));
+    var deltaSigma = B * sinSigma * (cos2SigmaM + B / 4 * (cosSigma * (-1 + 2 * cos2SigmaM * cos2SigmaM) - B / 6 * cos2SigmaM * (-3 + 4 * sinSigma * sinSigma) * (-3 + 4 * cos2SigmaM * cos2SigmaM)));
+    return WGS84_B * A * (sigma - deltaSigma);
+  }
+
+  function haversine(lat1, lon1, lat2, lon2) {
+    var rad = Math.PI / 180;
+    var dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 6371008.8 * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+  }
+
+  /* spherical initial bearing (A -> B), degrees clockwise from north */
+  function localBearing(a, b) {
+    var rad = Math.PI / 180;
+    var p1 = a.lat * rad, p2 = b.lat * rad, dl = (b.lng - a.lng) * rad;
+    var y = Math.sin(dl) * Math.cos(p2);
+    var x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+    var deg = Math.atan2(y, x) * 180 / Math.PI;
+    if (deg < 0) deg += 360;
+    return deg;
+  }
+  function dirName(deg) {
+    var names = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+    return names[Math.round(deg / 45) % 8];
+  }
+
+  /* ================= KST time ================= */
+  function kstParts(ts) {
+    var t = new Date(ts + 9 * 3600 * 1000);
+    return {
+      y: t.getUTCFullYear(), mo: t.getUTCMonth() + 1, d: t.getUTCDate(),
+      h: t.getUTCHours(), mi: t.getUTCMinutes(), s: t.getUTCSeconds()
+    };
+  }
+  function fmtKst(ts) {
+    var p = kstParts(ts);
+    return p.y + '-' + pad2(p.mo) + '-' + pad2(p.d) + ' ' + pad2(p.h) + ':' + pad2(p.mi) + ':' + pad2(p.s);
+  }
+  function fmtKstShort(ts) {
+    var p = kstParts(ts);
+    var today = kstParts(Date.now());
+    var hm = pad2(p.h) + ':' + pad2(p.mi);
+    if (p.y === today.y && p.mo === today.mo && p.d === today.d) return hm;
+    return pad2(p.mo) + '-' + pad2(p.d) + ' ' + hm;
+  }
+  function ymdKst(ts) {
+    var p = kstParts(ts);
+    return '' + p.y + pad2(p.mo) + pad2(p.d);
+  }
+
+  function fmtM(d) { return Math.round(d).toLocaleString('en-US') + 'm'; }
+
+  /* ================= verdict ================= */
+  function judge(d) {
+    if (d <= 5000) {
+      return {
+        code: 'pass', short: '이내',
+        label: '✅ 소명 가능 (5km 이내)',
+        title: '소명 가능 (5km 이내)',
+        plain: '소명 가능 (5km 이내)',
+        color: '#0a6b35', bg: '#e5f6ec', border: '#16a34a'
+      };
+    }
+    if (d <= 5100) {
+      return {
+        code: 'border', short: '경계초과',
+        label: '⚠️ 경계 초과 (실측 5km 초과)',
+        title: '경계 초과 (실측 5km 초과)',
+        plain: '경계 초과 (실측 5km 초과)',
+        color: '#b45309', bg: '#fff6e0', border: '#e79a1b'
+      };
+    }
+    return {
+      code: 'fail', short: '초과',
+      label: '❌ 소명 불가 (5km 초과)',
+      title: '소명 불가 (5km 초과)',
+      plain: '소명 불가 (5km 초과)',
+      color: '#b3261e', bg: '#fdeceb', border: '#e05a52'
+    };
+  }
+
+  /* ================= address text helpers ================= */
+  function addrText(p) {
+    if (p.demo) return p.addr + ' (데모 좌표)';
+    if (p.source === 'keyword' && p.name && p.name !== p.addr) return p.name + ' (' + p.addr + ')';
+    return p.addr;
+  }
+  function pointSub(p) {
+    if (p.demo) return '';
+    if (p.input && p.input !== p.addr && p.input !== p.name) return '입력: ' + p.input;
+    return '';
+  }
+  function histName(p) {
+    if (p.demo) return p.addr;
+    if (p.source === 'keyword' && p.name) return p.name;
+    return p.addr;
+  }
+
+  /* ================= filename ================= */
+  function sanitizePart(s) {
+    return String(s == null ? '' : s).replace(/[\\/:*?"<>|\x00-\x1f]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function shortName(addr) {
+    var s = sanitizePart(addr);
+    s = s.replace(/\([^)]*\)/g, ' ').replace(/\[[^\]]*\]/g, ' ').trim();
+    var prefixes = ['서울특별시', '서울시', '서울', '경기도', '경기', '인천광역시', '인천', '부산광역시', '부산', '대구광역시', '대구', '대전광역시', '대전', '광주광역시', '광주', '울산광역시', '울산', '세종특별자치시', '세종', '제주특별자치도', '제주'];
+    var tokens = s.split(' ').filter(Boolean);
+    while (tokens.length > 1 && prefixes.indexOf(tokens[0]) !== -1) tokens.shift();
+    var out = tokens.join('-').replace(/\.+$/, '').replace(/-+$/, '');
+    if (!out) out = 'B주소';
+    if (out.length > 24) out = out.slice(0, 24).replace(/[-.]+$/, '');
+    return out || 'B주소';
+  }
+  function buildFilename(r, ext) {
+    var v = r.verdict;
+    var suffix = v.code === 'pass' ? '이내' : (v.code === 'border' ? '경계초과' : '초과');
+    var bName = (r.b.source === 'keyword' && r.b.name) ? r.b.name : r.b.addr;
+    return ymdKst(r.ts) + '_' + shortName(bName) + '_' + (r.d / 1000).toFixed(2) + 'km_' + suffix + '.' + ext;
+  }
+
+  /* ================= address cleanup (Muse 원본 로직 반영) ================= */
+  function stripDetailAddress(addr) {
+    return String(addr == null ? '' : addr)
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/\s+\d+\s*동\s*\d*\s*호?.*$/, '')
+      .replace(/\s+\d+\s*호.*$/, '')
+      .replace(/\s+(지하\s*)?\d+\s*층.*$/, '')
+      .replace(/\s+/g, ' ').trim();
+  }
+
+  /* ================= dong detection ================= */
+  function detectDong(addr) {
+    var s = String(addr || '').trim().replace(/\s+/g, ' ');
+    if (!s) return false;
+    if (/[가-힣A-Za-z0-9]+(로|길)\s*\d/.test(s)) return false;
+    if (/(동|읍|면)\s*(로|길)/.test(s)) return false;
+    return /(동|읍|면)(\s*\d+(-\d+)?)?$/.test(s);
+  }
+  function updateDongNotes() {
+    var pairs = [['addrA', 'noteA'], ['addrB', 'noteB']];
+    var checked = $('dongMode').checked;
+    for (var i = 0; i < pairs.length; i++) {
+      var el = $(pairs[i][0]), note = $(pairs[i][1]);
+      var v = el.value.trim();
+      if (!v) { note.textContent = ''; note.className = 'detect-note'; continue; }
+      if (checked) {
+        note.textContent = '동까지만 입력 체크됨 — 동 중심 좌표로 추정합니다.';
+        note.className = 'detect-note on';
+      } else if (detectDong(v)) {
+        note.textContent = '동 단위 주소로 감지됨 — 자동으로 ‘동 중심 기준 추정’으로 표시됩니다.';
+        note.className = 'detect-note on';
+      } else {
+        note.textContent = '';
+        note.className = 'detect-note';
+      }
+    }
+  }
+
+  /* ================= toast / copy ================= */
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2500);
+  }
+  function fallbackCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0'; ta.style.opacity = '0';
+      ta.setAttribute('readonly', '');
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+  function copyToClipboard(text) {
+    return new Promise(function (resolve) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(
+          function () { resolve(true); },
+          function () { resolve(fallbackCopy(text)); }
+        );
+      } else {
+        resolve(fallbackCopy(text));
+      }
+    });
+  }
+
+  /* ================= result object ================= */
+  function buildResult(a, b, opts) {
+    opts = opts || {};
+    var d = vincentyInverse(a.lat, a.lng, b.lat, b.lng);
+    var dongA = !!opts.dongA;
+    var dongB = !!opts.dongB;
+    return {
+      ts: opts.ts || Date.now(),
+      a: a, b: b, d: d,
+      dong: dongA || dongB || !!opts.dong,
+      dongA: dongA, dongB: dongB,
+      nearBoundary: d >= 4950 && d <= 5000,
+      verdict: judge(d)
+    };
+  }
+
+  /* ================= history ================= */
+  function loadHistory() {
+    try {
+      var raw = localStorage.getItem(HIST_STORAGE);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function saveHistory(arr) {
+    try { localStorage.setItem(HIST_STORAGE, JSON.stringify(arr.slice(0, 20))); } catch (e) {}
+  }
+  function addHistory(r) {
+    var arr = loadHistory();
+    arr.unshift({
+      ts: r.ts,
+      a: { addr: r.a.addr, input: r.a.input, name: r.a.name, lat: r.a.lat, lng: r.a.lng, source: r.a.source, demo: !!r.a.demo },
+      b: { addr: r.b.addr, input: r.b.input, name: r.b.name, lat: r.b.lat, lng: r.b.lng, source: r.b.source, demo: !!r.b.demo },
+      d: r.d,
+      dong: !!r.dong, dongA: !!r.dongA, dongB: !!r.dongB
+    });
+    saveHistory(arr);
+    renderHistory();
+  }
+  function renderHistory() {
+    var arr = loadHistory();
+    var wrap = $('historyList');
+    $('historyCount').textContent = arr.length ? '(' + arr.length + '/20)' : '';
+    if (!arr.length) {
+      wrap.innerHTML = '<div class="hist-empty">아직 확인한 내역이 없습니다. 계산하면 여기에 자동 저장됩니다. (이 브라우저에만 저장 · 최대 20건)</div>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < arr.length; i++) {
+      var item = arr[i];
+      var v = judge(item.d);
+      html += '<button type="button" class="hist-item" data-idx="' + i + '" title="클릭하면 이 결과를 다시 불러옵니다">'
+        + '<span class="hist-time">' + esc(fmtKstShort(item.ts)) + '</span>'
+        + '<span class="hist-main">' + esc(histName(item.a)) + ' <span class="arrow">→</span> ' + esc(histName(item.b)) + '</span>'
+        + '<span class="hist-dist">' + (item.d / 1000).toFixed(1) + 'km</span>'
+        + '<span class="hist-badge hb-' + v.code + '">' + esc(v.short) + '</span>'
+        + (item.dong ? '<span class="hist-dong">동추정</span>' : '')
+        + '</button>';
+    }
+    wrap.innerHTML = html;
+  }
+
+  /* ================= points html ================= */
+  function pointHtml(tag, cls, label, p) {
+    var sub = pointSub(p);
+    var src = (p.source === 'keyword') ? ' <span class="src-tag">키워드 검색</span>' : '';
+    return '<div class="point-row point-' + cls + '">'
+      + '<div class="pin pin-' + cls + '">' + tag + '</div>'
+      + '<div class="point-body">'
+      + '<div class="point-label">' + esc(label) + src + '</div>'
+      + '<div class="point-addr">' + esc(addrText(p)) + '</div>'
+      + (sub ? '<div class="point-sub">' + esc(sub) + '</div>' : '')
+      + '<div class="point-coord">WGS84 ' + Number(p.lat).toFixed(5) + ', ' + Number(p.lng).toFixed(5) + '</div>'
+      + '</div></div>';
+  }
+  function pointLabelCanvas(label, p) {
+    return label + ((p.source === 'keyword') ? ' · 키워드 검색' : '');
+  }
+
+  /* ================= SVG schematic map ================= */
+  function buildSvgMap(r) {
+    var W = 640, H = 420;
+    var cx = 320, cy = 212;
+    var v = r.verdict;
+    var d = r.d;
+    var pxPerM;
+    if (d <= 5000) pxPerM = 150 / 5000; else pxPerM = 160 / d;
+    var r5 = 5000 * pxPerM;
+    var dB = d * pxPerM;
+    var brg = localBearing(r.a, r.b);
+    var th = brg * Math.PI / 180;
+    var bx = cx + dB * Math.sin(th), by = cy - dB * Math.cos(th);
+    if (d < 0.01) { bx = cx; by = cy; }
+
+    var o = '';
+    o += '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="A 기준 반경 5km 도식 지도" xmlns="http://www.w3.org/2000/svg" font-family="Malgun Gothic, Apple SD Gothic Neo, Noto Sans KR, sans-serif">';
+    o += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#f7fafc"/>';
+
+    // legend
+    o += '<g font-size="12" fill="#475569" font-weight="600">';
+    o += '<circle cx="20" cy="20" r="7" fill="#0b6bcb"/><text x="32" y="24">A 개통 매장</text>';
+    o += '<circle cx="128" cy="20" r="7" fill="#dc2626"/><text x="140" y="24">B 첫콜 위치</text>';
+    o += '<circle cx="244" cy="20" r="7" fill="none" stroke="' + v.border + '" stroke-width="2.5" stroke-dasharray="4 3"/><text x="257" y="24">반경 5km</text>';
+    o += '<text x="' + (W - 16) + '" y="24" text-anchor="end" font-weight="700" fill="#64748b">N ↑</text>';
+    o += '</g>';
+
+    // crosshair axes
+    o += '<line x1="' + cx + '" y1="' + (cy - r5 - 14).toFixed(1) + '" x2="' + cx + '" y2="' + (cy + r5 + 14).toFixed(1) + '" stroke="#e2e8f0" stroke-width="1"/>';
+    o += '<line x1="' + (cx - r5 - 14).toFixed(1) + '" y1="' + cy + '" x2="' + (cx + r5 + 14).toFixed(1) + '" y2="' + cy + '" stroke="#e2e8f0" stroke-width="1"/>';
+
+    // 5km circle
+    o += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r5.toFixed(1) + '" fill="' + v.border + '" fill-opacity="0.08" stroke="' + v.border + '" stroke-width="2.5" stroke-dasharray="8 6"/>';
+    var lx5 = cx + r5 * 0.7071 + 4, ly5 = cy - r5 * 0.7071 - 4;
+    o += '<text x="' + lx5.toFixed(1) + '" y="' + ly5.toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="' + v.color + '" stroke="#ffffff" stroke-width="4" paint-order="stroke">5km</text>';
+
+    // A–B line + midpoint distance pill
+    if (d > 0.01) {
+      o += '<line x1="' + cx + '" y1="' + cy + '" x2="' + bx.toFixed(1) + '" y2="' + by.toFixed(1) + '" stroke="#1e293b" stroke-width="2" stroke-dasharray="7 5"/>';
+      var mx = (cx + bx) / 2 - 16 * Math.cos(th);
+      var my = (cy + by) / 2 - 16 * Math.sin(th);
+      var dtxt = (d / 1000).toFixed(2) + 'km';
+      var pw = dtxt.length * 7.8 + 16;
+      o += '<rect x="' + (mx - pw / 2).toFixed(1) + '" y="' + (my - 11).toFixed(1) + '" width="' + pw.toFixed(1) + '" height="22" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>';
+      o += '<text x="' + mx.toFixed(1) + '" y="' + (my + 4.3).toFixed(1) + '" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0b3d66">' + dtxt + '</text>';
+    }
+
+    // B point
+    if (d > 0.01) {
+      o += '<circle cx="' + bx.toFixed(1) + '" cy="' + by.toFixed(1) + '" r="10" fill="#dc2626" stroke="#ffffff" stroke-width="2.5"/>';
+      o += '<text x="' + bx.toFixed(1) + '" y="' + (by + 4).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="800" fill="#ffffff">B</text>';
+    }
+    // A point (on top)
+    o += '<circle cx="' + cx + '" cy="' + cy + '" r="10" fill="#0b6bcb" stroke="#ffffff" stroke-width="2.5"/>';
+    o += '<text x="' + cx + '" y="' + (cy + 4) + '" text-anchor="middle" font-size="12" font-weight="800" fill="#ffffff">A</text>';
+
+    // bottom info
+    var info = d > 0.01
+      ? ('B 방위: ' + dirName(brg) + ' ' + Math.round(brg) + '° · 직선 ' + (d / 1000).toFixed(2) + 'km (' + fmtM(d) + ')')
+      : 'A와 B가 같은 위치입니다.';
+    o += '<text x="16" y="' + (H - 12) + '" font-size="12" font-weight="600" fill="#475569">' + esc(info) + '</text>';
+    o += '<text x="' + (W - 16) + '" y="' + (H - 12) + '" text-anchor="end" font-size="11" fill="#94a3b8">도식도(축척 비례 · 실제 지도 아님)</text>';
+    o += '</svg>';
+    return o;
+  }
+
+  /* ================= Kakao map ================= */
+  function pinDataUri(color, letter) {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="48" viewBox="0 0 40 48">'
+      + '<path d="M20 1C9.5 1 1 9.4 1 19.8 1 33 20 47 20 47s19-14 19-27.2C39 9.4 30.5 1 20 1z" fill="' + color + '" stroke="#ffffff" stroke-width="2"/>'
+      + '<circle cx="20" cy="19" r="11" fill="#ffffff"/>'
+      + '<text x="20" y="24.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="' + color + '">' + letter + '</text>'
+      + '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  function showSvgFallback(r, caption) {
+    $('kakaoMap').hidden = true;
+    $('kakaoMap').innerHTML = '';
+    var svgEl = $('svgMap');
+    svgEl.hidden = false;
+    svgEl.innerHTML = buildSvgMap(r);
+    $('mapCaption').textContent = caption;
+  }
+
+  function renderResultMap() {
+    var r = state.current;
+    if (!r) return;
+    var maps = window.kakao && window.kakao.maps;
+    var ready = state.sdkStatus === 'ready' && maps && maps.Map && maps.LatLng;
+    if (!ready) {
+      state.map = null;
+      var cap;
+      if (state.sdkStatus === 'loading') cap = '도식 지도 (카카오맵 연결 중… 연결되면 실제 지도로 자동 전환됩니다)';
+      else if (state.sdkStatus === 'error') cap = '도식 지도 (카카오맵을 불러오지 못해 도식으로 표시)';
+      else cap = '도식 지도 (5km 원 + 두 지점 상대 위치) · 카카오 키를 저장하면 실제 지도로 표시됩니다';
+      showSvgFallback(r, cap);
+      return;
+    }
+    try {
+      var mapEl = $('kakaoMap');
+      var svgEl = $('svgMap');
+      mapEl.hidden = false;
+      svgEl.hidden = true;
+      svgEl.innerHTML = '';
+      mapEl.innerHTML = '';
+
+      var posA = new maps.LatLng(r.a.lat, r.a.lng);
+      var posB = new maps.LatLng(r.b.lat, r.b.lng);
+      var map = new maps.Map(mapEl, { center: posA, level: 6 });
+      state.map = map;
+
+      var circle = new maps.Circle({
+        center: posA, radius: 5000,
+        strokeWeight: 3, strokeColor: '#16a34a', strokeStyle: 'dashed', strokeOpacity: 0.9,
+        fillColor: '#22c55e', fillOpacity: 0.08
+      });
+      circle.setMap(map);
+
+      var line = new maps.Polyline({
+        path: [posA, posB],
+        strokeWeight: 4, strokeColor: '#0b3d66', strokeOpacity: 0.9, strokeStyle: 'solid'
+      });
+      line.setMap(map);
+
+      var mkA = new maps.Marker({
+        position: posA, map: map, title: 'A 개통 매장',
+        image: new maps.MarkerImage(pinDataUri('#0b6bcb', 'A'), new maps.Size(40, 48), { offset: new maps.Point(20, 46) })
+      });
+      var mkB = new maps.Marker({
+        position: posB, map: map, title: 'B 첫콜 위치',
+        image: new maps.MarkerImage(pinDataUri('#dc2626', 'B'), new maps.Size(40, 48), { offset: new maps.Point(20, 46) })
+      });
+
+      var labA = new maps.CustomOverlay({
+        position: posA, yAnchor: 0, xAnchor: 0.5, zIndex: 3,
+        content: '<div class="map-pin-label" style="border-color:#0b6bcb;color:#0b3d66;">A 개통 매장</div>'
+      });
+      labA.setMap(map);
+      var labB = new maps.CustomOverlay({
+        position: posB, yAnchor: 0, xAnchor: 0.5, zIndex: 4,
+        content: '<div class="map-pin-label" style="border-color:#dc2626;color:#b3261e;">B 첫콜 위치</div>'
+      });
+      labB.setMap(map);
+
+      var midPos = new maps.LatLng((r.a.lat + r.b.lat) / 2, (r.a.lng + r.b.lng) / 2);
+      var midLab = new maps.CustomOverlay({
+        position: midPos, yAnchor: 0.5, xAnchor: 0.5, zIndex: 5,
+        content: '<div class="map-dist-label">' + (r.d / 1000).toFixed(1) + 'km · 실측 ' + fmtM(r.d) + '</div>'
+      });
+      midLab.setMap(map);
+
+      var bounds = new maps.LatLngBounds();
+      bounds.extend(posA);
+      bounds.extend(posB);
+      var dLat5 = 5000 / 110574;
+      var dLng5 = 5000 / (111320 * Math.cos(r.a.lat * Math.PI / 180));
+      bounds.extend(new maps.LatLng(r.a.lat + dLat5, r.a.lng));
+      bounds.extend(new maps.LatLng(r.a.lat - dLat5, r.a.lng));
+      bounds.extend(new maps.LatLng(r.a.lat, r.a.lng + dLng5));
+      bounds.extend(new maps.LatLng(r.a.lat, r.a.lng - dLng5));
+
+      state.overlays = [circle, line, mkA, mkB, labA, labB, midLab];
+      state.mapError = false;
+      renderSdkMessage();
+
+      setTimeout(function () {
+        try { map.relayout(); map.setBounds(bounds); } catch (e) {}
+      }, 60);
+
+      $('mapCaption').textContent = '카카오맵 · 파란 핀 A(개통 매장) · 빨간 핀 B(첫콜 위치) · 초록 점선 원 = A 기준 반경 5km';
+    } catch (e) {
+      state.mapError = true;
+      renderSdkMessage();
+      showSvgFallback(r, '도식 지도 (지도 표시 오류로 대체 · 카카오 [JavaScript SDK 도메인] 등록을 확인해 주세요)');
+    }
+  }
+
+  /* ================= complaint text ================= */
+  function buildComplaintText(r) {
+    var v = r.verdict;
+    var who = r.dong ? (' [동 중심 기준 추정' + (r.dongA && r.dongB ? ' · A·B' : (r.dongA ? ' · A' : ' · B')) + ']') : '';
+    var extra = r.nearBoundary ? ' / 참고: 4.95~5.0km 경계 구간 — 상세 주소 재확인 권장' : '';
+    return '[첫콜부정합 직선거리 소명 확인] '
+      + '개통매장(A): ' + addrText(r.a) + ' (' + Number(r.a.lat).toFixed(5) + ', ' + Number(r.a.lng).toFixed(5) + ') / '
+      + '첫콜위치(B): ' + addrText(r.b) + ' (' + Number(r.b.lat).toFixed(5) + ', ' + Number(r.b.lng).toFixed(5) + ') / '
+      + '직선거리: 실측 ' + fmtM(r.d) + ' (' + (r.d / 1000).toFixed(3) + 'km, 반올림 ' + (r.d / 1000).toFixed(1) + 'km) / '
+      + '판정: ' + v.plain + ' / '
+      + '확인 일시: ' + fmtKst(r.ts) + ' KST' + who
+      + extra
+      + ' · WGS84 타원체 직선거리 기준';
+  }
+
+  /* ================= canvas result card (pure canvas, no CORS) ================= */
+  function rr(ctx, x, y, w, h, r) {
+    var rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+  function rrTop(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  }
+
+  function wrapLines(ctx, text, maxWidth, maxLines) {
+    var lines = [];
+    var cur = '';
+    var s = String(text || '');
+    for (var i = 0; i < s.length; i++) {
+      var test = cur + s[i];
+      if (ctx.measureText(test).width > maxWidth && cur.length > 0) {
+        lines.push(cur);
+        cur = s[i];
+        if (lines.length === maxLines) {
+          var rest = cur + s.slice(i + 1);
+          var last = lines[maxLines - 1];
+          if (rest.trim().length > 0) {
+            while (last.length > 0 && ctx.measureText(last + '…').width > maxWidth) last = last.slice(0, -1);
+            lines[maxLines - 1] = last + '…';
+          }
+          return lines;
+        }
+      } else {
+        cur = test;
+      }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  function drawVerdictIcon(ctx, x, y, code, color) {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (code === 'pass') {
+      ctx.beginPath();
+      ctx.moveTo(x - 6, y);
+      ctx.lineTo(x - 1.5, y + 4.5);
+      ctx.lineTo(x + 6.5, y - 4.5);
+      ctx.stroke();
+    } else if (code === 'border') {
+      ctx.beginPath();
+      ctx.moveTo(x, y - 6.5);
+      ctx.lineTo(x, y + 1);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(x, y + 6, 1.7, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(x - 5.5, y - 5.5); ctx.lineTo(x + 5.5, y + 5.5);
+      ctx.moveTo(x + 5.5, y - 5.5); ctx.lineTo(x - 5.5, y + 5.5);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawStrokeText(ctx, text, x, y, align, font, color) {
+    ctx.save();
+    ctx.font = font;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'alphabetic';
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineJoin = 'round';
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  function drawCanvasPoint(ctx, tag, color, label, p, x, y, width) {
+    // pin badge
+    ctx.beginPath();
+    ctx.arc(x + 19, y + 22, 18, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 20px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tag, x + 19, y + 23);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+
+    // label (left) + coords (right)
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 13px ' + FONT;
+    ctx.fillText(label, x + 48, y + 14);
+    ctx.textAlign = 'right';
+    ctx.font = '500 12.5px ' + FONT;
+    ctx.fillText('WGS84 ' + Number(p.lat).toFixed(5) + ', ' + Number(p.lng).toFixed(5), x + width, y + 14);
+    ctx.textAlign = 'left';
+
+    // address (up to 2 lines)
+    ctx.font = '700 19px ' + FONT;
+    ctx.fillStyle = '#15202b';
+    var lines = wrapLines(ctx, addrText(p), width - 48, 2);
+    var ty = y + 42;
+    for (var i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], x + 48, ty);
+      if (i < lines.length - 1) ty += 25;
+    }
+    var bottom = ty;
+
+    var sub = pointSub(p);
+    if (sub) {
+      ctx.font = '500 13.5px ' + FONT;
+      ctx.fillStyle = '#64748b';
+      bottom += 20;
+      ctx.fillText(sub, x + 48, bottom);
+    }
+    return bottom + 10;
+  }
+
+  function drawCanvasPill(ctx, x, y, text, bg, border, color) {
+    ctx.font = '700 14px ' + FONT;
+    var w = ctx.measureText(text).width + 24;
+    ctx.fillStyle = bg;
+    rr(ctx, x, y - 18, w, 30, 15); ctx.fill();
+    ctx.strokeStyle = border; ctx.lineWidth = 1.5;
+    rr(ctx, x, y - 18, w, 30, 15); ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.textAlign = 'left';
+    ctx.fillText(text, x + 12, y + 2);
+    return w;
+  }
+
+  function drawCanvasRadar(ctx, r, px, py, pw, ph) {
+    var v = r.verdict;
+    ctx.fillStyle = '#f7fafc';
+    rr(ctx, px, py, pw, ph, 16); ctx.fill();
+    ctx.strokeStyle = '#dbe3ec';
+    ctx.lineWidth = 1.5;
+    rr(ctx, px, py, pw, ph, 16); ctx.stroke();
+
+    ctx.fillStyle = '#5b6b78';
+    ctx.font = '600 13px ' + FONT;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('5km 반경 레이더 도식 (N ↑ · 축척 비례)', px + 18, py + 28);
+
+    var cx = px + pw / 2;
+    var cy = py + 238;
+    var d = r.d;
+    var pxPerM;
+    if (d <= 5000) pxPerM = 145 / 5000; else pxPerM = 168 / d;
+    var r5 = 5000 * pxPerM;
+    var dB = d * pxPerM;
+    var brg = localBearing(r.a, r.b);
+    var th = brg * Math.PI / 180;
+    var bx = d < 0.01 ? cx : cx + dB * Math.sin(th);
+    var by = d < 0.01 ? cy : cy - dB * Math.cos(th);
+    var ext = Math.max(r5, dB) + 12;
+
+    // crosshair
+    ctx.save();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - ext, cy); ctx.lineTo(cx + ext, cy);
+    ctx.moveTo(cx, cy - ext); ctx.lineTo(cx, cy + ext);
+    ctx.stroke();
+    ctx.restore();
+
+    // 5km circle
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, r5, 0, Math.PI * 2);
+    ctx.fillStyle = v.border; ctx.globalAlpha = 0.08; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = v.border; ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]); ctx.stroke();
+    ctx.restore();
+
+    drawStrokeText(ctx, '5km', cx + r5 * 0.7071 + 2, cy - r5 * 0.7071 - 2, 'center', '700 12px ' + FONT, v.color);
+
+    // N
+    ctx.fillStyle = '#64748b';
+    ctx.font = '700 12px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.fillText('N ↑', cx, cy - ext - 6);
+
+    // A–B dashed line
+    if (d > 0.01) {
+      ctx.save();
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2; ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.restore();
+    }
+
+    // B point
+    if (d > 0.01) {
+      ctx.beginPath(); ctx.arc(bx, by, 9.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#dc2626'; ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.font = '800 12px ' + FONT;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('B', bx, by + 1);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+
+    // A point
+    ctx.beginPath(); ctx.arc(cx, cy, 9.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#0b6bcb'; ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.font = '800 12px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('A', cx, cy + 1);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+
+    // distance pill at midpoint
+    if (d > 0.01) {
+      var mx = (cx + bx) / 2 - 16 * Math.cos(th);
+      var my = (cy + by) / 2 - 16 * Math.sin(th);
+      var dtxt = (d / 1000).toFixed(2) + 'km';
+      ctx.font = '700 13px ' + FONT;
+      var tw = ctx.measureText(dtxt).width;
+      ctx.fillStyle = '#ffffff';
+      rr(ctx, mx - tw / 2 - 9, my - 12, tw + 18, 24, 12); ctx.fill();
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2;
+      rr(ctx, mx - tw / 2 - 9, my - 12, tw + 18, 24, 12); ctx.stroke();
+      ctx.fillStyle = '#0b3d66';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(dtxt, mx, my + 1);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+
+    // bottom legend
+    var ly = py + ph - 20;
+    ctx.beginPath(); ctx.arc(px + 26, ly - 4, 5, 0, Math.PI * 2); ctx.fillStyle = '#0b6bcb'; ctx.fill();
+    ctx.fillStyle = '#475569'; ctx.font = '600 12.5px ' + FONT; ctx.textAlign = 'left';
+    ctx.fillText('A 개통매장', px + 36, ly);
+    ctx.beginPath(); ctx.arc(px + 132, ly - 4, 5, 0, Math.PI * 2); ctx.fillStyle = '#dc2626'; ctx.fill();
+    ctx.fillText('B 첫콜 위치', px + 142, ly);
+    var info = d > 0.01
+      ? ('· ' + dirName(brg) + ' ' + Math.round(brg) + '°')
+      : '· 동일 위치';
+    ctx.fillStyle = '#64748b';
+    ctx.fillText(info, px + 232, ly);
+  }
+
+  function buildResultCanvas(r) {
+    var W = 1200, H = 700;
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var ctx = c.getContext('2d');
+    var v = r.verdict;
+
+    // background + card
+    ctx.fillStyle = '#e8eef4';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    rr(ctx, 16, 16, W - 32, H - 32, 24); ctx.fill();
+
+    // navy header band
+    ctx.fillStyle = '#0b3d66';
+    rrTop(ctx, 16, 16, W - 32, 98, 24); ctx.fill();
+
+    // card border
+    ctx.strokeStyle = '#c9d6e4'; ctx.lineWidth = 2;
+    rr(ctx, 16, 16, W - 32, H - 32, 24); ctx.stroke();
+
+    // header text
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 33px ' + FONT;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('첫콜부정합 직선거리 소명 확인서', 56, 72);
+    ctx.fillStyle = 'rgba(255,255,255,0.78)';
+    ctx.font = '500 15px ' + FONT;
+    ctx.fillText('WGS84 타원체 직선거리(Vincenty) 기준 · 소명 기준 5,000m', 56, 96);
+
+    // verdict badge (inside band, top-right)
+    ctx.font = '700 20px ' + FONT;
+    var tw = ctx.measureText(v.title).width;
+    var bw = tw + 68, bh = 50;
+    var bx0 = W - 40 - bw, by0 = 40;
+    ctx.fillStyle = '#ffffff';
+    rr(ctx, bx0, by0, bw, bh, 25); ctx.fill();
+    ctx.strokeStyle = v.border; ctx.lineWidth = 2.5;
+    rr(ctx, bx0, by0, bw, bh, 25); ctx.stroke();
+    drawVerdictIcon(ctx, bx0 + 28, by0 + 25, v.code, v.border);
+    ctx.fillStyle = v.color;
+    ctx.font = '700 20px ' + FONT;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(v.title, bx0 + 50, by0 + bh / 2 + 1);
+    ctx.textBaseline = 'alphabetic';
+
+    // left column
+    var lx = 56;
+    ctx.fillStyle = v.color;
+    ctx.font = '800 98px ' + FONT;
+    ctx.textAlign = 'left';
+    ctx.fillText((r.d / 1000).toFixed(1) + 'km', lx, 244);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = '600 21px ' + FONT;
+    ctx.fillText('실측 ' + fmtM(r.d) + ' (' + (r.d / 1000).toFixed(3) + 'km) · WGS84 직선거리', lx + 2, 284);
+
+    // flags row (dong estimate / near-boundary advisory)
+    var pillX = lx + 2;
+    if (r.dong) {
+      var who = (r.dongA && r.dongB) ? ' (A·B)' : (r.dongA ? ' (A)' : ' (B)');
+      pillX += drawCanvasPill(ctx, pillX, 318, '※ 동 중심 기준 추정' + who, '#fff6e0', '#e79a1b', '#b45309') + 8;
+    }
+    if (r.nearBoundary) {
+      drawCanvasPill(ctx, pillX, 318, '※ 4.95~5.0km 경계 구간 · 재확인 권장', '#fff6e0', '#e79a1b', '#b45309');
+    }
+
+    var curY = (r.dong || r.nearBoundary) ? 372 : 352;
+    curY = drawCanvasPoint(ctx, 'A', '#0b6bcb', pointLabelCanvas('개통 매장 (A)', r.a), r.a, lx, curY, 640);
+    curY = drawCanvasPoint(ctx, 'B', '#dc2626', pointLabelCanvas('첫콜 위치 (B)', r.b), r.b, lx, curY + 14, 640);
+
+    // footer
+    ctx.fillStyle = '#334155';
+    ctx.font = '600 16px ' + FONT;
+    ctx.textAlign = 'left';
+    ctx.fillText('측정 일시: ' + fmtKst(r.ts) + ' (KST)', lx, 614);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '400 13.5px ' + FONT;
+    ctx.fillText('※ WGS84 타원체 직선거리(Vincenty) 기준 · 판정은 반올림 전 실측 m 기준', lx, 640);
+    ctx.fillText('기준: 5,000m 이하 소명 가능 / 5,000~5,100m 경계 초과 / 5,100m 초과 소명 불가', lx, 662);
+
+    // right radar panel
+    drawCanvasRadar(ctx, r, 724, 152, 436, 484);
+
+    return c;
+  }
+
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      if (a.parentNode) a.parentNode.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 1500);
+  }
+
+  function fallbackDataUrl(canvas, mime, filename) {
+    try {
+      var url = canvas.toDataURL(mime, 0.92);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      toast('이미지를 저장했습니다.');
+    } catch (e) {
+      toast('이 브라우저에서는 이미지 저장이 막혀 있습니다.');
+    }
+  }
+
+  function saveImage(kind) {
+    if (!state.current) return;
+    var r = state.current;
+    try {
+      var canvas = buildResultCanvas(r);
+      var mime = kind === 'jpeg' ? 'image/jpeg' : 'image/png';
+      var ext = kind === 'jpeg' ? 'jpg' : 'png';
+      var filename = buildFilename(r, ext);
+      if (canvas.toBlob) {
+        canvas.toBlob(function (blob) {
+          if (!blob) {
+            toast('이미지 생성에 실패했습니다. 다시 시도해 주세요.');
+            return;
+          }
+          downloadBlob(blob, filename);
+          toast((kind === 'jpeg' ? 'JPG' : 'PNG') + ' 이미지를 저장했습니다: ' + filename);
+        }, mime, 0.92);
+      } else {
+        fallbackDataUrl(canvas, mime, filename);
+      }
+    } catch (e) {
+      toast('이미지 생성 중 문제가 생겼습니다.');
+    }
+  }
+
+  /* ================= SDK loading ================= */
+  function removeSdkScript() {
+    if (state.sdkTimer) { clearTimeout(state.sdkTimer); state.sdkTimer = null; }
+    var old = $('kakao-sdk-script');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+  }
+
+  function updateKeyUi() {
+    var pill = $('keyStatus');
+    var cls = 'pill gray', txt = '키 없음';
+    if (state.sdkStatus === 'ready') { cls = 'pill green'; txt = '연결됨'; }
+    else if (state.sdkStatus === 'loading') { cls = 'pill yellow'; txt = '불러오는 중…'; }
+    else if (state.sdkStatus === 'error') { cls = 'pill red'; txt = '연결 오류'; }
+    else if (state.key) { cls = 'pill yellow'; txt = '키 저장됨'; }
+    pill.className = cls;
+    pill.textContent = txt;
+  }
+
+  function sdkErrorHtml(reason) {
+    var head;
+    if (reason === 'timeout') head = '카카오맵 SDK가 응답하지 않았습니다. (시간 초과)';
+    else if (reason === 'network') head = '카카오 JavaScript 키로 SDK를 불러오지 못했습니다. (키 오류 또는 네트워크 오류)';
+    else if (reason === 'maperr') head = '지도를 표시하지 못했습니다. (도메인 미등록일 수 있음 — 도식 지도로 대체 표시)';
+    else head = '카카오 JavaScript 키로 SDK를 불러오지 못했습니다. (키 오류)';
+    return '<b>' + head + '</b><ul>'
+      + '<li>키 입력 칸에 카카오 <b>JavaScript 키</b>를 정확히 붙여넣었는지 확인해 주세요. (앞뒤 공백 없이)</li>'
+      + '<li>카카오 개발자 콘솔 &gt; [내 애플리케이션] &gt; [앱 설정] &gt; [플랫폼 키] &gt; [JavaScript 키] &gt; <b>[JavaScript SDK 도메인]</b>에 <code>https://dormang89.github.io</code> 를 추가했는지 확인해 주세요. (끝에 / 없이, https 포함)</li>'
+      + '<li>같은 앱의 [Web 플랫폼] 사이트 도메인에도 <code>https://dormang89.github.io</code> 가 등록되어 있어야 합니다.</li>'
+      + '<li>도메인을 새로 등록했다면 1~2분 뒤 <b>[적용·저장]</b>을 다시 눌러 주세요.</li>'
+      + '<li>키가 없어도 아래 <b>데모 버튼 2개</b>로 계산·도식 지도·이미지 저장을 바로 체험할 수 있습니다.</li>'
+      + '</ul>';
+  }
+
+  function renderSdkMessage() {
+    var box = $('sdkMessage');
+    if (state.sdkStatus === 'loading') {
+      box.hidden = false; box.className = 'sdk-msg info';
+      box.innerHTML = '카카오맵 SDK를 불러오는 중…';
+      return;
+    }
+    if (state.sdkStatus === 'error') {
+      box.hidden = false; box.className = 'sdk-msg error';
+      box.innerHTML = sdkErrorHtml(state.sdkMessage);
+      return;
+    }
+    if (state.sdkStatus === 'ready') {
+      box.hidden = false;
+      if (state.mapError) {
+        box.className = 'sdk-msg error';
+        box.innerHTML = sdkErrorHtml('maperr');
+      } else {
+        box.className = 'sdk-msg ok';
+        box.innerHTML = '✓ 카카오맵이 연결되었습니다. 이제 주소를 입력하고 <b>[직선거리 확인]</b>을 눌러 보세요.';
+      }
+      return;
+    }
+    box.hidden = true;
+    box.innerHTML = '';
+  }
+
+  function setSdkBoxInline(html, type) {
+    var box = $('sdkMessage');
+    box.hidden = false;
+    box.className = 'sdk-msg ' + type;
+    box.innerHTML = html;
+  }
+
+  function failSdk(attempt, reason) {
+    if (attempt !== state.sdkAttempt) return;
+    if (state.sdkTimer) { clearTimeout(state.sdkTimer); state.sdkTimer = null; }
+    state.sdkStatus = 'error';
+    state.sdkMessage = reason;
+    state.mapError = false;
+    updateKeyUi();
+    renderSdkMessage();
+    if (state.current) renderResultMap();
+  }
+
+  function loadKakao(key) {
+    var attempt = ++state.sdkAttempt;
+    removeSdkScript();
+    state.mapError = false;
+    if (!key) {
+      state.sdkStatus = 'none';
+      updateKeyUi();
+      renderSdkMessage();
+      return;
+    }
+    state.sdkStatus = 'loading';
+    updateKeyUi();
+    renderSdkMessage();
+
+    var s = document.createElement('script');
+    s.id = 'kakao-sdk-script';
+    s.async = true;
+    s.src = 'https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=services&appkey=' + encodeURIComponent(key);
+
+    var timedOut = false;
+    state.sdkTimer = setTimeout(function () {
+      if (attempt === state.sdkAttempt && !timedOut && state.sdkStatus === 'loading') {
+        timedOut = true;
+        failSdk(attempt, 'timeout');
+      }
+    }, 9000);
+
+    s.onload = function () {
+      if (attempt !== state.sdkAttempt || state.sdkStatus !== 'loading') return;
+      if (state.sdkTimer) { clearTimeout(state.sdkTimer); state.sdkTimer = null; }
+      if (!window.kakao || !window.kakao.maps || typeof window.kakao.maps.load !== 'function') {
+        timedOut = true;
+        failSdk(attempt, 'invalid');
+        return;
+      }
+      var called = false;
+      state.sdkTimer = setTimeout(function () {
+        if (attempt === state.sdkAttempt && !called) {
+          called = true;
+          failSdk(attempt, 'timeout');
+        }
+      }, 8000);
+      try {
+        window.kakao.maps.load(function () {
+          if (attempt !== state.sdkAttempt || called) return;
+          called = true;
+          if (state.sdkTimer) { clearTimeout(state.sdkTimer); state.sdkTimer = null; }
+          if (!window.kakao || !window.kakao.maps || !window.kakao.maps.Map) {
+            failSdk(attempt, 'invalid');
+            return;
+          }
+          state.sdkStatus = 'ready';
+          state.sdkMessage = '';
+          state.mapError = false;
+          updateKeyUi();
+          renderSdkMessage();
+          if (state.current) renderResultMap();
+        });
+      } catch (e) {
+        if (!called) {
+          called = true;
+          if (state.sdkTimer) { clearTimeout(state.sdkTimer); state.sdkTimer = null; }
+          failSdk(attempt, 'invalid');
+        }
+      }
+    };
+    s.onerror = function () {
+      if (attempt !== state.sdkAttempt || state.sdkStatus !== 'loading') return;
+      timedOut = true;
+      failSdk(attempt, 'network');
+    };
+    document.head.appendChild(s);
+  }
+
+  /* ================= geocoding (addressSearch → keywordSearch, 상세주소 제거 재시도) ================= */
+  function addressSearchOnce(geocoder, services, q) {
+    return new Promise(function (resolve) {
+      try {
+        geocoder.addressSearch(q, function (results, status) {
+          if (status === services.Status.OK && results && results.length) {
+            var r = results[0];
+            var addr = (r.road_address && r.road_address.address_name) ? r.road_address.address_name : (r.address_name || q);
+            resolve({ lat: Number(r.y), lng: Number(r.x), addr: addr, name: addr, source: 'address' });
+          } else {
+            resolve(null);
+          }
+        });
+      } catch (e) { resolve(null); }
+    });
+  }
+  function keywordSearchOnce(keyword, services, q) {
+    return new Promise(function (resolve) {
+      try {
+        keyword.keywordSearch(q, function (results, status) {
+          if (status === services.Status.OK && results && results.length) {
+            var p = results[0];
+            var addr = p.road_address_name || p.address_name || p.place_name || q;
+            resolve({ lat: Number(p.y), lng: Number(p.x), addr: addr, name: p.place_name || addr, source: 'keyword' });
+          } else {
+            resolve(null);
+          }
+        }, { size: 5 });
+      } catch (e) { resolve(null); }
+    });
+  }
+  function geocode(query) {
+    return new Promise(function (resolve, reject) {
+      if (state.sdkStatus !== 'ready') { reject(new Error('SDK_NOT_READY')); return; }
+      var services = window.kakao && window.kakao.maps && window.kakao.maps.services;
+      if (!services || !services.Geocoder || !services.places) { reject(new Error('SDK_SERVICES')); return; }
+      var geocoder, keyword;
+      try {
+        geocoder = new services.Geocoder();
+        keyword = new services.places.Places();
+      } catch (e) { reject(new Error('SDK_SERVICES')); return; }
+
+      var stripped = stripDetailAddress(query);
+      var candidates = [query];
+      if (stripped && stripped !== query) candidates.push(stripped);
+
+      var finished = false;
+      var timer = setTimeout(function () {
+        if (!finished) { finished = true; reject(new Error('TIMEOUT')); }
+      }, 12000);
+      function done(res) { if (finished) return; finished = true; clearTimeout(timer); resolve(res); }
+      function notFound() { if (finished) return; finished = true; clearTimeout(timer); reject(new Error('NOT_FOUND')); }
+
+      function tryKeyword(i) {
+        if (finished) return;
+        if (i >= candidates.length) { notFound(); return; }
+        keywordSearchOnce(keyword, services, candidates[i]).then(function (hit) {
+          if (hit) { done(hit); return; }
+          tryKeyword(i + 1);
+        });
+      }
+      function tryAddress(i) {
+        if (finished) return;
+        if (i >= candidates.length) { tryKeyword(0); return; }
+        addressSearchOnce(geocoder, services, candidates[i]).then(function (hit) {
+          if (hit) { done(hit); return; }
+          tryAddress(i + 1);
+        });
+      }
+      tryAddress(0);
+    });
+  }
+
+  /* ================= search message ================= */
+  function showSearchMsg(text, type) {
+    var box = $('searchMsg');
+    box.hidden = false;
+    box.className = 'msg ' + (type || 'warn');
+    box.textContent = text;
+  }
+  function hideSearchMsg() {
+    var box = $('searchMsg');
+    box.hidden = true;
+    box.textContent = '';
+  }
+  function setBusy(busy) {
+    var btn = $('checkBtn');
+    if (busy) {
+      btn.disabled = true;
+      btn.textContent = '주소 검색 중…';
+    } else {
+      btn.disabled = false;
+      btn.textContent = '직선거리 확인';
+    }
+  }
+
+  function checkAddresses() {
+    hideSearchMsg();
+    var aRaw = $('addrA').value.trim();
+    var bRaw = $('addrB').value.trim();
+    if (!aRaw || !bRaw) {
+      showSearchMsg('A주소(개통 매장)와 B주소(첫콜 위치)를 모두 입력해 주세요.', 'warn');
+      return;
+    }
+    if (state.sdkStatus === 'loading') {
+      showSearchMsg('카카오맵 SDK를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.', 'info');
+      return;
+    }
+    if (state.sdkStatus !== 'ready') {
+      showSearchMsg('주소 검색은 카카오 JavaScript 키가 필요합니다. 위 1번에서 키를 저장하거나, 키 없이 아래 데모 버튼으로 바로 체험해 보세요.', 'warn');
+      try { $('keyPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+      return;
+    }
+
+    setBusy(true);
+    var checked = $('dongMode').checked;
+    var aD = detectDong(aRaw) || checked;
+    var bD = detectDong(bRaw) || checked;
+
+    geocode(aRaw).catch(function (err) {
+      err.which = 'A(개통 매장)';
+      throw err;
+    }).then(function (aRes) {
+      return geocode(bRaw).catch(function (err) {
+        err.which = 'B(첫콜 위치)';
+        throw err;
+      }).then(function (bRes) {
+        return { a: aRes, b: bRes };
+      });
+    }).then(function (out) {
+      var aP = { addr: out.a.addr, input: aRaw, name: out.a.name, lat: out.a.lat, lng: out.a.lng, source: out.a.source, demo: false };
+      var bP = { addr: out.b.addr, input: bRaw, name: out.b.name, lat: out.b.lat, lng: out.b.lng, source: out.b.source, demo: false };
+      var r = buildResult(aP, bP, { dongA: aD, dongB: bD });
+      hideSearchMsg();
+      displayResult(r);
+    }, function (err) {
+      var code = err && err.message ? err.message : '';
+      if (code === 'SDK_NOT_READY' || code === 'SDK_SERVICES') {
+        showSearchMsg('카카오맵 서비스를 사용할 수 없습니다. [적용·저장]으로 키를 다시 저장하거나 페이지를 새로고침해 주세요.', 'error');
+      } else if (code === 'NOT_FOUND') {
+        showSearchMsg((err.which || '') + ' 주소를 찾지 못했습니다. 도로명·지번 주소 또는 상호명/역명으로 다시 입력해 보세요. 예: 서울 성북구 석관동 123-4, 강남역', 'error');
+      } else if (code === 'TIMEOUT') {
+        showSearchMsg((err.which || '') + ' 주소 검색 응답이 없습니다. 잠시 후 다시 시도해 주세요.', 'error');
+      } else {
+        showSearchMsg('주소 검색 중 문제가 생겼습니다. 잠시 후 다시 시도해 주세요.', 'error');
+      }
+    }).then(function () {
+      setBusy(false);
+    });
+  }
+
+  /* ================= display result ================= */
+  function displayResult(r, opts) {
+    opts = opts || {};
+    state.current = r;
+    var v = r.verdict;
+
+    var sec = $('resultSection');
+    sec.hidden = false;
+
+    var summary = $('resultSummary');
+    summary.className = 'result-summary summary-' + v.code;
+
+    var badge = $('verdictBadge');
+    badge.className = 'badge badge-' + v.code;
+    badge.textContent = v.label;
+
+    var big = $('bigDistance');
+    big.textContent = (r.d / 1000).toFixed(1) + 'km';
+    big.setAttribute('data-verdict', v.code);
+
+    $('realDistance').textContent = '실측 ' + fmtM(r.d) + ' (' + (r.d / 1000).toFixed(3) + 'km) · WGS84 직선거리';
+    $('resultTimeSmall').textContent = '측정 ' + fmtKst(r.ts) + ' (KST)';
+
+    var nearWarn = $('nearWarn');
+    nearWarn.hidden = !r.nearBoundary;
+
+    var dw = $('dongWarn');
+    if (r.dong) {
+      var who = (r.dongA && r.dongB) ? 'A·B' : (r.dongA ? 'A' : 'B');
+      dw.hidden = false;
+      dw.textContent = '※ 동 중심 기준 추정 (' + who + ')';
+    } else {
+      dw.hidden = true;
+      dw.textContent = '※ 동 중심 기준 추정';
+    }
+
+    var caution = $('cautionBox');
+    var cautions = [];
+    if (r.nearBoundary) {
+      cautions.push('<div>※ <b>4.95~5.0km 경계 구간</b>입니다. 주소가 조금만 달라져도 5km를 넘을 수 있으니 <b>상세 주소</b>로 한 번 더 확인하세요.</div>');
+    }
+    if (r.dong) {
+      cautions.push('<div>※ <b>동 중심 기준 추정</b>: 동 단위 입력은 동 중심 좌표를 쓰므로 실제 위치와 <b>수백 m 차이</b>가 날 수 있습니다. 가능하면 지번·도로명 상세 주소로 다시 확인하세요.</div>');
+    }
+    if (cautions.length) {
+      caution.hidden = false;
+      caution.innerHTML = cautions.join('');
+    } else {
+      caution.hidden = true;
+      caution.innerHTML = '';
+    }
+
+    $('pointsBox').innerHTML = pointHtml('A', 'a', '개통 매장 (A)', r.a) + pointHtml('B', 'b', '첫콜 위치 (B)', r.b);
+    $('printTime').textContent = fmtKst(r.ts) + ' (KST)';
+
+    renderResultMap();
+
+    if (opts.record !== false) addHistory(r);
+
+    if (opts.scroll !== false) {
+      try { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { sec.scrollIntoView(); }
+    }
+  }
+
+  function runDemo(kind) {
+    hideSearchMsg();
+    var d = DEMOS[kind];
+    if (!d) return;
+    $('addrA').value = d.a.addr;
+    $('addrB').value = d.b.addr;
+    $('dongMode').checked = false;
+    updateDongNotes();
+    var aP = { addr: d.a.addr, input: d.a.input, name: d.a.name, lat: d.a.lat, lng: d.a.lng, source: 'demo', demo: true };
+    var bP = { addr: d.b.addr, input: d.b.input, name: d.b.name, lat: d.b.lat, lng: d.b.lng, source: 'demo', demo: true };
+    var r = buildResult(aP, bP, {});
+    displayResult(r);
+    toast('데모 좌표로 계산했습니다. (실제 주소 검색은 카카오 키 저장 후)');
+  }
+
+  /* ================= events ================= */
+  function bindEvents() {
+    $('toggleKey').addEventListener('click', function () {
+      var inp = $('kakaoKey');
+      var show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      $('toggleKey').textContent = show ? '🙈 숨기기' : '👁 보기';
+    });
+
+    $('saveKey').addEventListener('click', function () {
+      var key = ($('kakaoKey').value || '').replace(/\s+/g, '');
+      if (!key) {
+        setSdkBoxInline('키를 입력해 주세요. 카카오 개발자 콘솔의 <b>JavaScript 키</b>를 붙여넣어 주세요.', 'error');
+        $('kakaoKey').focus();
+        return;
+      }
+      $('kakaoKey').value = key;
+      state.key = key;
+      try { localStorage.setItem(KEY_STORAGE, key); } catch (e) {}
+      toast('키를 저장했습니다. 카카오맵 연결을 확인합니다.');
+      loadKakao(key);
+    });
+
+    $('deleteKey').addEventListener('click', function () {
+      state.sdkAttempt++;
+      removeSdkScript();
+      state.key = '';
+      state.sdkStatus = 'none';
+      state.sdkMessage = '';
+      state.mapError = false;
+      state.map = null;
+      state.overlays = [];
+      try { localStorage.removeItem(KEY_STORAGE); } catch (e) {}
+      $('kakaoKey').value = '';
+      $('kakaoKey').type = 'password';
+      $('toggleKey').textContent = '👁 보기';
+      updateKeyUi();
+      renderSdkMessage();
+      if (state.current) renderResultMap();
+      toast('저장된 카카오 키를 삭제했습니다.');
+    });
+
+    $('copyDomain').addEventListener('click', function () {
+      var btn = $('copyDomain');
+      copyToClipboard(DOMAIN).then(function (ok) {
+        if (ok) {
+          toast('도메인을 복사했습니다: ' + DOMAIN);
+          btn.textContent = '✓ 복사됨';
+          setTimeout(function () { btn.textContent = '📋 복사'; }, 1600);
+        } else {
+          toast('복사가 막혔습니다. 도메인 상자를 길게 눌러 복사해 주세요.');
+        }
+      });
+    });
+
+    $('addrA').addEventListener('input', updateDongNotes);
+    $('addrB').addEventListener('input', updateDongNotes);
+    $('dongMode').addEventListener('change', updateDongNotes);
+
+    $('addrA').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); checkAddresses(); } });
+    $('addrB').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); checkAddresses(); } });
+
+    $('checkBtn').addEventListener('click', checkAddresses);
+    $('swapBtn').addEventListener('click', function () {
+      var a = $('addrA').value;
+      $('addrA').value = $('addrB').value;
+      $('addrB').value = a;
+      updateDongNotes();
+      hideSearchMsg();
+      toast('A와 B 주소를 바꿨습니다. [직선거리 확인]을 눌러 다시 계산하세요.');
+    });
+    $('demoPass').addEventListener('click', function () { runDemo('pass'); });
+    $('demoFail').addEventListener('click', function () { runDemo('fail'); });
+
+    $('savePng').addEventListener('click', function () { saveImage('png'); });
+    $('saveJpg').addEventListener('click', function () { saveImage('jpeg'); });
+
+    $('printBtn').addEventListener('click', function () {
+      toast('인쇄 대화상자가 열립니다. 대상에서 ‘PDF로 저장’도 선택할 수 있어요.');
+      setTimeout(function () { window.print(); }, 150);
+    });
+
+    $('copyComplaint').addEventListener('click', function () {
+      if (!state.current) return;
+      var text = buildComplaintText(state.current);
+      copyToClipboard(text).then(function (ok) {
+        if (ok) toast('소명 문구를 복사했습니다.');
+        else toast('복사가 막혔습니다. 브라우저 주소창의 자물쇠/권한을 확인해 주세요.');
+      });
+    });
+
+    $('historyList').addEventListener('click', function (ev) {
+      var target = ev.target;
+      var btn = null;
+      while (target && target !== $('historyList')) {
+        if (target.classList && target.classList.contains('hist-item')) { btn = target; break; }
+        target = target.parentNode;
+      }
+      if (!btn) return;
+      var idx = Number(btn.getAttribute('data-idx'));
+      var arr = loadHistory();
+      var item = arr[idx];
+      if (!item || !item.a || !item.b) return;
+      var aP = { addr: item.a.addr, input: item.a.input, name: item.a.name, lat: Number(item.a.lat), lng: Number(item.a.lng), source: item.a.source || 'address', demo: !!item.a.demo };
+      var bP = { addr: item.b.addr, input: item.b.input, name: item.b.name, lat: Number(item.b.lat), lng: Number(item.b.lng), source: item.b.source || 'address', demo: !!item.b.demo };
+      var r = buildResult(aP, bP, { dongA: !!item.dongA, dongB: !!item.dongB, ts: item.ts });
+      displayResult(r, { record: false });
+    });
+
+    $('clearHistory').addEventListener('click', function () {
+      var arr = loadHistory();
+      if (!arr.length) { toast('삭제할 내역이 없습니다.'); return; }
+      try { localStorage.removeItem(HIST_STORAGE); } catch (e) {}
+      renderHistory();
+      toast('최근 확인 내역을 모두 삭제했습니다.');
+    });
+  }
+
+  /* ================= init ================= */
+  function init() {
+    try { state.key = localStorage.getItem(KEY_STORAGE) || ''; } catch (e) { state.key = ''; }
+    $('kakaoKey').value = state.key;
+    bindEvents();
+    updateKeyUi();
+    renderSdkMessage();
+    updateDongNotes();
+    renderHistory();
+    if (state.key) loadKakao(state.key);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  /* exposed for verification/testing */
+  window.FC = {
+    vincentyInverse: vincentyInverse,
+    haversine: haversine,
+    judge: judge,
+    detectDong: detectDong,
+    stripDetailAddress: stripDetailAddress,
+    buildFilename: buildFilename,
+    shortName: shortName,
+    localBearing: localBearing,
+    dirName: dirName,
+    buildResultCanvas: buildResultCanvas,
+    buildSvgMap: buildSvgMap,
+    buildComplaintText: buildComplaintText,
+    buildResult: buildResult,
+    DEMOS: DEMOS,
+    state: state,
+    runDemo: runDemo,
+    displayResult: displayResult,
+    fmtM: fmtM,
+    fmtKst: fmtKst
+  };
+})();
+</script>
+</body>
+</html>
