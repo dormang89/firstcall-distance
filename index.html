@@ -589,7 +589,7 @@
     <div class="guide">
       <div class="guide-title">카카오 개발자 콘솔 설정</div>
       <div class="domain-row">
-        <code id="domainText">https://dormang89.github.io</code>
+        <code id="domainText">https://firstcall-distance.pages.dev</code>
         <button id="copyDomain" class="btn small" type="button">복사</button>
       </div>
       <ol class="guide-steps">
@@ -601,9 +601,9 @@
         <summary>처음이라면: 등록 순서 자세히 보기</summary>
         <ol>
           <li><b>developers.kakao.com</b> 로그인 → 내 애플리케이션 → 사용할 앱 선택 (없으면 [애플리케이션 추가하기])</li>
-          <li>앱 설정 → 플랫폼 → <b>Web 플랫폼 등록</b> → 사이트 도메인에 <code>https://dormang89.github.io</code> 입력 → 저장 (끝에 <b>/ 없이</b>, https 포함)</li>
+          <li>앱 설정 → 플랫폼 → <b>Web 플랫폼 등록</b> → 사이트 도메인에 <code>https://firstcall-distance.pages.dev</code> 입력 → 저장 (끝에 <b>/ 없이</b>, https 포함)</li>
           <li>앱 설정 → 플랫폼 키 → <b>JavaScript 키</b> 복사 → 위 입력 칸에 붙여넣고 <b>[저장]</b></li>
-          <li>플랫폼 키 → JavaScript 키 → <b>[JavaScript SDK 도메인]</b>에도 <code>https://dormang89.github.io</code> 추가</li>
+          <li>플랫폼 키 → JavaScript 키 → <b>[JavaScript SDK 도메인]</b>에도 <code>https://firstcall-distance.pages.dev</code> 추가</li>
           <li>도메인을 새로 등록했다면 1~2분 뒤 <b>[저장]</b>을 다시 눌러 주세요.</li>
         </ol>
       </details>
@@ -617,7 +617,7 @@
 (function () {
   'use strict';
 
-  var DOMAIN = 'https://dormang89.github.io';
+  var DOMAIN = 'https://firstcall-distance.pages.dev';
   var KEY_STORAGE = 'fc_kakao_js_key_v1';
   var HIST_STORAGE = 'fc_history_v1';
   var FONT = '"Pretendard Variable",Pretendard,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
@@ -1633,8 +1633,8 @@
     else head = '카카오 JavaScript 키로 SDK를 불러오지 못했습니다. (키 오류)';
     return '<b>' + head + '</b><ul>'
       + '<li>키 입력 칸에 카카오 <b>JavaScript 키</b>를 정확히 붙여넣었는지 확인해 주세요. (앞뒤 공백 없이)</li>'
-      + '<li>카카오 개발자 콘솔 &gt; [내 애플리케이션] &gt; [앱 설정] &gt; [플랫폼 키] &gt; [JavaScript 키] &gt; <b>[JavaScript SDK 도메인]</b>에 <code>https://dormang89.github.io</code> 를 추가했는지 확인해 주세요. (끝에 / 없이, https 포함)</li>'
-      + '<li>같은 앱의 [Web 플랫폼] 사이트 도메인에도 <code>https://dormang89.github.io</code> 가 등록되어 있어야 합니다.</li>'
+      + '<li>카카오 개발자 콘솔 &gt; [내 애플리케이션] &gt; [앱 설정] &gt; [플랫폼 키] &gt; [JavaScript 키] &gt; <b>[JavaScript SDK 도메인]</b>에 <code>https://firstcall-distance.pages.dev</code> 를 추가했는지 확인해 주세요. (끝에 / 없이, https 포함)</li>'
+      + '<li>같은 앱의 [Web 플랫폼] 사이트 도메인에도 <code>https://firstcall-distance.pages.dev</code> 가 등록되어 있어야 합니다.</li>'
       + '<li>도메인을 새로 등록했다면 1~2분 뒤 <b>[적용·저장]</b>을 다시 눌러 주세요.</li>'
       + '<li>키가 없어도 <b>예시 버튼 2개</b>로 계산·도식 지도·이미지 저장을 바로 체험할 수 있습니다.</li>'
       + '</ul>';
@@ -1794,11 +1794,12 @@
     return new Promise(function (resolve, reject) {
       if (state.sdkStatus !== 'ready') { reject(new Error('SDK_NOT_READY')); return; }
       var services = window.kakao && window.kakao.maps && window.kakao.maps.services;
-      if (!services || !services.Geocoder || !services.places) { reject(new Error('SDK_SERVICES')); return; }
+      if (!services || !services.Geocoder || (!services.Places && !(services.places && services.places.Places))) { reject(new Error('SDK_SERVICES')); return; }
       var geocoder, keyword;
       try {
         geocoder = new services.Geocoder();
-        keyword = new services.places.Places();
+        var PlacesCtor = services.Places || (services.places && services.places.Places);
+        keyword = new PlacesCtor();
       } catch (e) { reject(new Error('SDK_SERVICES')); return; }
 
       var stripped = stripDetailAddress(query);
