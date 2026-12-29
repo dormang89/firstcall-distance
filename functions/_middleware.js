@@ -150,6 +150,18 @@ export async function onRequest(context) {
     });
   }
 
+  if (url.pathname === '/__config' && request.method === 'GET') {
+    const kakaoKey = env.KAKAO_JS_KEY ? String(env.KAKAO_JS_KEY).trim() : '';
+    return new Response(JSON.stringify({ kakaoKey, managed: Boolean(kakaoKey) }), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow',
+      },
+    });
+  }
+
   const response = await next();
   const headers = new Headers(response.headers);
   headers.set('Cache-Control', 'no-store');
